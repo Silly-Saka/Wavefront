@@ -87,6 +87,7 @@ public class Config {
                 c.diffractionRange = 24;
                 c.diffractionSearchBudget = 3000;
                 c.searchTimeMs = 10;
+                c.voicechatDoppler = false;
                 c.waveBass = false;
                 c.structureRange = 12;
                 c.echoCount = 1;
@@ -102,6 +103,7 @@ public class Config {
                 c.diffractionRange = 32;
                 c.diffractionSearchBudget = 6000;
                 c.searchTimeMs = 25;
+                c.voicechatDoppler = false;
                 c.waveDetail = 1;
                 c.structureRange = 16;
             }
@@ -396,6 +398,11 @@ public class Config {
     @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
     @CustomDescription("yacl3.config.wavefront:config.voicechatReverbSelf.description")
     @SerialEntry public boolean voicechatReverbSelf = false;
+
+    @AutoGen(category = "voicechat", group = "main")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.voicechatDoppler.description")
+    @SerialEntry public boolean voicechatDoppler = true;
 
     // ===== Performance tab (used when Quality is Custom) =====
     @AutoGen(category = "performance", group = "rays")

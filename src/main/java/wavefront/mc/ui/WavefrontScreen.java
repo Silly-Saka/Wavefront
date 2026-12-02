@@ -125,7 +125,7 @@ public class WavefrontScreen extends Screen {
         out.add(topic(placed, "reverb", "reverb", reverbMain, reverbSections));
 
         out.add(topic(placed, "voice", "voicechatMuffle",
-                List.of("voicechatMuffleVolume", "voicechatReverb", "voicechatReverbSelf"), List.of()));
+                List.of("voicechatMuffleVolume", "voicechatReverb", "voicechatReverbSelf", "voicechatDoppler"), List.of()));
 
         // General: whatever belongs to no single topic, plus anything not placed above.
         List<String> general = new ArrayList<>(List.of("tickRate", "procRange", "maxSounds", "volumeMultiplier", "disableFXOnUI"));

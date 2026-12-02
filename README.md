@@ -21,7 +21,7 @@ Wavefront is client-side only. It doesn't need to be installed on a server, and 
 - **Underwater audio** — Sound travels differently through water and lava, including changes to speed, volume, and direction.
 - **Sound through blocks** — Footsteps, pistons, explosions, and other impacts can travel through connected solid blocks.
 - **Modded block support** — Unknown blocks are assigned approximate acoustic properties based on their tags, sounds, and textures.
-- **Simple Voice Chat support** — Voice audio uses the same occlusion and diffraction calculations.
+- **Simple Voice Chat support** — Voice audio uses the same occlusion and diffraction calculations, and voices can be Doppler-shifted when players move quickly.
 - **Sound dots** — An optional accessibility view that shows sounds as marks on the surfaces they reach. Different kinds of sound get different shapes and colours, and louder sounds leave more marks.
 
 Wavefront keeps Sound Physics Perfected's ray-traced reverb system while adding its own calculations for how sound travels through and around the world.

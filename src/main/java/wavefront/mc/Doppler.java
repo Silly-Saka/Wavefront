@@ -18,6 +18,19 @@ public final class Doppler {
 
     private static Vec3 lastListener;
     private static double vx, vy, vz;
+    // Copies for the voice chat thread, which works out its own shift.
+    private static volatile double[] listenerVelocity = {0, 0, 0};
+    private static volatile double speedOfSoundNow = 343.0;
+
+    /** The listener's speed in blocks per second, as last measured. Safe to read from any thread. */
+    public static double[] listenerVelocity() {
+        return listenerVelocity;
+    }
+
+    /** The speed of sound where the listener's head is: 343 in air, about 1447 under water. */
+    public static double speedOfSound() {
+        return speedOfSoundNow;
+    }
 
     /** Call once per game tick with the listener's position. */
     public static void tick(Vec3 listener, boolean paused, double speedOfSound) {
@@ -41,6 +54,8 @@ public final class Doppler {
                 vz = vz * 0.5 + nz * 0.5;
             }
             lastListener = listener;
+            listenerVelocity = new double[]{vx, vy, vz};
+            speedOfSoundNow = Math.max(1.0, speedOfSound);
             AL10.alListener3f(AL10.AL_VELOCITY, (float) vx, (float) vy, (float) vz);
         } catch (Throwable ignored) {
             // audio not ready: try again next tick

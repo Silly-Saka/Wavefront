@@ -492,6 +492,7 @@ public class SelfTest {
         waveChecks();
         structureChecks(db);
         extraChecks();
+        voiceDopplerChecks();
 
         System.out.println();
         System.out.println(failures == 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED");
@@ -595,6 +596,38 @@ public class SelfTest {
         check("four blocks of sand in the way cost at least 15 dB, and more in the treble", pastSand != null && db(pastSand.energy[0]) < db(thud.energy[0]) - 15
                 && db(thud.energy[4]) - db(pastSand.energy[4]) > db(thud.energy[0]) - db(pastSand.energy[0]) + 10,
                 pastSand == null ? "" : String.format("(%.1f dB at 63 Hz, %.1f dB at 1 kHz)", db(pastSand.energy[0]) - db(thud.energy[0]), db(pastSand.energy[4]) - db(thud.energy[4])));
+    }
+
+    static void voiceDopplerChecks() {
+        double[] me = {0, 0, 0}, them = {20, 0, 0}, still = {0, 0, 0};
+        near("nobody moving: no change in pitch", VoiceDoppler.pitch(me, them, still, still, 343, 1), 1.0, 1e-12);
+        near("a speaker coming at 30 blocks a second is 9.6 percent higher", VoiceDoppler.pitch(me, them, still, new double[]{-30, 0, 0}, 343, 1), 343.0 / 313.0, 1e-9);
+        near("going away at 30 it is 8 percent lower", VoiceDoppler.pitch(me, them, still, new double[]{30, 0, 0}, 343, 1), 343.0 / 373.0, 1e-9);
+        near("sprinting towards a speaker raises them 1.6 percent", VoiceDoppler.pitch(me, them, new double[]{5.6, 0, 0}, still, 343, 1), 348.6 / 343.0, 1e-9);
+        near("moving sideways changes nothing", VoiceDoppler.pitch(me, them, new double[]{0, 0, 9}, new double[]{0, 12, 0}, 343, 1), 1.0, 1e-12);
+        check("under water the same movement shifts about four times less", VoiceDoppler.pitch(me, them, still, new double[]{-30, 0, 0}, 1447, 1) - 1 < 0.3 * (343.0 / 313.0 - 1), "");
+        near("strength 0 turns it off", VoiceDoppler.pitch(me, them, still, new double[]{-30, 0, 0}, 343, 0), 1.0, 1e-12);
+        check("double strength shifts more", VoiceDoppler.pitch(me, them, still, new double[]{-30, 0, 0}, 343, 2) > 343.0 / 313.0 + 0.05, "");
+        check("no voice is shifted beyond the limits", VoiceDoppler.pitch(me, them, still, new double[]{-400, 0, 0}, 343, 1) == VoiceDoppler.HIGHEST
+                && VoiceDoppler.pitch(me, them, still, new double[]{4000, 0, 0}, 343, 1) == VoiceDoppler.LOWEST, "");
+
+        near("with plenty of voice waiting a rise is applied in full", VoiceDoppler.guarded(1.09, 5), 1.09, 1e-12);
+        near("with one piece left it is not applied at all", VoiceDoppler.guarded(1.09, 1), 1.0, 1e-12);
+        check("in between it is eased off", VoiceDoppler.guarded(1.09, 2) > 1.0 && VoiceDoppler.guarded(1.09, 2) < VoiceDoppler.guarded(1.09, 3), "");
+        near("a drop is applied in full while there is room", VoiceDoppler.guarded(0.92, 5), 0.92, 1e-12);
+        near("and not at all once voice has piled up", VoiceDoppler.guarded(0.92, 14), 1.0, 1e-12);
+
+        VoiceDoppler.Tracker tracker = new VoiceDoppler.Tracker();
+        double[] v = null;
+        long t = 1_000_000_000L;
+        // 2 seconds of someone moving at 30 blocks a second along x, positions arriving 50 times a second but changing 20 times a second
+        for (int i = 0; i < 100; i++, t += 20_000_000L) v = tracker.update(Math.floor(i * 20 / 50.0) * 1.5, 64, 0, t);
+        check("a speaker's speed is measured from where their voice comes from", Math.abs(v[0] - 30) < 3 && Math.abs(v[1]) < 1e-9, String.format("(%.1f blocks a second)", v[0]));
+        v = tracker.update(5000, 64, 0, t);
+        for (int i = 0; i < 10; i++, t += 20_000_000L) v = tracker.update(5000, 64, 0, t);
+        check("a teleport is not taken for movement", Math.abs(v[0]) < 1e-9, String.format("(%.1f)", v[0]));
+        v = tracker.update(0, 64, 0, t + 2_000_000_000L);
+        check("after a silence the measuring starts afresh", v[0] == 0, "");
     }
 
     static void extraChecks() {

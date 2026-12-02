@@ -123,7 +123,41 @@ public class SVC implements VoicechatPlugin {
         VoiceChannelData channelData = audioChannels.computeIfAbsent(channelId, VoiceChannelData::new);
         Vec3 sourcePos = new Vec3(position.getX(), position.getY(), position.getZ());
         channelData.updateSound(openALSource, sourcePos, event.getCategory());
+        applyVoiceDoppler(openALSource, sourcePos, channelData);
         applySoundPhysicsEffects(openALSource, sourcePos, channelData);
+    }
+
+    /**
+     * Wavefront: Doppler shift for a voice. Voice chat has its own audio set-up, apart from the
+     * game's, so the game's Doppler never reaches it. The shift is worked out here and set as
+     * the voice's pitch, eased off when the voice waiting to be played is running low.
+     */
+    private void applyVoiceDoppler(int openALSource, Vec3 sourcePos, VoiceChannelData data) {
+        try {
+            Config cfg = Config.getInstance();
+            Minecraft mc = Minecraft.getInstance();
+            double target = 1.0;
+            if (cfg.voicechatDoppler && mc.player != null) {
+                double[] speakerVelocity = data.motion.update(sourcePos.x, sourcePos.y, sourcePos.z, System.nanoTime());
+                Vec3 ear = mc.player.getEyePosition();
+                double shift = wavefront.acoustics.VoiceDoppler.pitch(new double[]{ear.x, ear.y, ear.z},
+                        new double[]{sourcePos.x, sourcePos.y, sourcePos.z}, wavefront.mc.Doppler.listenerVelocity(), speakerVelocity,
+                        wavefront.mc.Doppler.speedOfSound(), cfg.dopplerStrength);
+                int waiting = org.lwjgl.openal.AL10.alGetSourcei(openALSource, org.lwjgl.openal.AL10.AL_BUFFERS_QUEUED)
+                        - org.lwjgl.openal.AL10.alGetSourcei(openALSource, org.lwjgl.openal.AL10.AL_BUFFERS_PROCESSED);
+                target = wavefront.acoustics.VoiceDoppler.guarded(shift, waiting);
+            }
+            // Glide, so the pitch does not move in steps.
+            data.pitch += (target - data.pitch) * 0.15;
+            if (target == 1.0 && Math.abs(data.pitch - 1.0) < 0.0005) data.pitch = 1.0;
+            if (data.pitch != data.sentPitch || openALSource != data.pitchSource) {
+                org.lwjgl.openal.AL10.alSourcef(openALSource, org.lwjgl.openal.AL10.AL_PITCH, (float) data.pitch);
+                data.sentPitch = data.pitch;
+                data.pitchSource = openALSource;
+            }
+        } catch (Throwable ignored) {
+            // a failed update must never interrupt a voice
+        }
     }
 
     private void applySoundPhysicsEffects(int openALSource, Vec3 sourcePos, VoiceChannelData channelData) {
@@ -214,6 +248,10 @@ public class SVC implements VoicechatPlugin {
         // Wavefront: the most recent physics result for this speaker, and when it was worked out.
         wavefront.mc.AcousticSolver.Solved solved;
         long solvedAt;
+        // Wavefront: this speaker's movement, and the pitch their voice is being played at.
+        final wavefront.acoustics.VoiceDoppler.Tracker motion = new wavefront.acoustics.VoiceDoppler.Tracker();
+        double pitch = 1.0, sentPitch = 1.0;
+        int pitchSource = -1;
 
         public VoiceChannelData(UUID channelId) {
             this.channelId = channelId;
