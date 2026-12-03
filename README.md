@@ -6,7 +6,15 @@ Wavefront expands on Sound Physics Perfected's ray-traced audio system with more
 
 The goal is to make Minecraft's audio behave a bit more like real sound.
 
-**Currently targeting Minecraft 26.3 on Fabric and NeoForge.**
+**Available for Minecraft 26.1, 26.2, and 26.3, on Fabric and NeoForge.**
+
+| Minecraft | Fabric | NeoForge |
+| --- | --- | --- |
+| 26.3 | Yes | Yes |
+| 26.2 | Yes | Yes |
+| 26.1 (including 26.1.1 and 26.1.2) | Yes | Yes |
+
+Each Minecraft version has its own JAR, so pick the one that matches your game. Older versions (1.21.x) and Forge aren't supported yet.
 
 Wavefront is client-side only and doesn't need to be installed on a server.
 
@@ -47,7 +55,7 @@ Wavefront is still experimental. Version 0.1.0 contains the initial implementati
 
 Some calculations are approximations, and performance hasn't been thoroughly tested yet. The Realism and Overkill presets may be expensive depending on the situation.
 
-The NeoForge version has only been checked by an automated test that launches the game and confirms the mod loads and hooks into the sound engine. Nobody has played with it yet.
+Only the 26.3 Fabric version has actually been played. The other five (26.1 and 26.2 on Fabric, and all three NeoForge versions) have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and reads its language file. That test can't tell whether anything sounds right.
 
 Expect bugs, odd audio behaviour, and changes between versions.
 
@@ -62,32 +70,33 @@ git clone https://github.com/Silly-Saka/Wavefront.git
 cd Wavefront
 ```
 
-Build the Fabric version:
+Build one version by naming the Minecraft version and the mod loader:
 
 ```bash
 ./gradlew :26.3-fabric:build
-```
-
-Build the NeoForge version:
-
-```bash
 ./gradlew :26.3-neoforge:build
 ```
 
-The compiled JAR should appear in:
+The same works for `26.2-fabric`, `26.2-neoforge`, `26.1-fabric`, and `26.1-neoforge`.
+
+The compiled JAR should appear in that version's folder, for example:
 
 ```text
 versions/26.3-fabric/build/libs/
 versions/26.3-neoforge/build/libs/
 ```
 
-You can also download builds from the GitHub Actions artifacts when a build has completed successfully.
+You can also download builds from the GitHub Actions artifacts when a build has completed successfully. There is one artifact per version, named like `wavefront-26.3-fabric` or `wavefront-26.1-neoforge`.
+
+All development happens on the `main` branch, and every version is built from the same source.
 
 ## Testing and development
 
 The acoustics code is mostly separated from Minecraft, so some calculations can be tested without launching the game.
 
 The repository includes self-tests for material values, diffraction, sound propagation, bass simulation, and sound through blocks.
+
+GitHub also launches the game once for every version and mod loader after each change, to catch anything that stops the mod from loading.
 
 Research notes and acoustic material data are available in `docs/research/`.
 

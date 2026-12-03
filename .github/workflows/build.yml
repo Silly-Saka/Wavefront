@@ -17,7 +17,7 @@ jobs:
           java-version: 25
       - run: |
           mkdir -p /tmp/gson
-          curl -sSL -o /tmp/gson/gson.jar https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/gson/gson.jar https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar
           bash dev/selftest/run.sh /tmp/gson/gson.jar
 
   jar:
