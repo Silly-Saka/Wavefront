@@ -60,6 +60,16 @@ public final class Platform {
         *///?}
     }
 
+    /**
+     * Writes one line to the game's log once the sound engine is up, saying whether the mod's
+     * own text (the names and tooltips in the settings screen) was found. If it was not, the
+     * settings screen would show code names instead of words, so this is worth knowing early.
+     */
+    public static void reportStartUp() {
+        boolean text = net.minecraft.client.resources.language.I18n.exists("wavefront.screen.title");
+        com.redsmods.wavefront.WavefrontMod.DEBUG_LOGGER.info("Wavefront: sound hooks ready; settings text {}", text ? "loaded" : "NOT FOUND");
+    }
+
     /** The picture the game uses for this block's breaking particles: in practice, its main texture. */
     public static TextureAtlasSprite mainTexture(BlockState state) {
         //? if >=26.1 {

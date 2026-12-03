@@ -144,4 +144,7 @@ tasks.processResources {
 
     // Files that only the NeoForge and Forge builds use.
     exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml", "wavefront.neoforge.mixins.json")
+    // This file says which game version the mod's resources were made for, with one fixed
+    // number. Left out, Fabric fills in the right number for the game it is running in.
+    exclude("pack.mcmeta")
 }

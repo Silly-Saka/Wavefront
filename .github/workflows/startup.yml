@@ -57,6 +57,21 @@ jobs:
           echo "==== last lines"
           tail -n 25 client.log | cut -c1-240
 
+      - name: (temporary) How 1.21.11 collects debug drawings
+        if: matrix.target == '1.21.11-neoforge'
+        run: |
+          MC=$(ls versions/1.21.11-neoforge/build/moddev/artifacts/*.jar | grep -v sources | head -1); echo "$MC"
+          echo "--- Minecraft.tick calls mentioning sound or gizmo"
+          javap -cp "$MC" -p -c net.minecraft.client.Minecraft | awk '/public void tick\(\)/,/^$/' | grep -E "invoke" | grep -iE "sound|gizmo" | sed 's/^ *//' | cut -c1-170
+          echo "--- Minecraft.runTick calls mentioning tick( or gizmo"
+          javap -cp "$MC" -p -c net.minecraft.client.Minecraft | awk '/private void runTick\(boolean\)/,/^$/' | grep -E "invoke" | grep -iE "gizmo|Minecraft.tick" | sed 's/^ *//' | cut -c1-170
+          echo "--- Minecraft methods with gizmo in the name"
+          javap -cp "$MC" -p net.minecraft.client.Minecraft | grep -i gizmo
+          echo "--- Gizmos"
+          javap -cp "$MC" -p net.minecraft.gizmos.Gizmos | cut -c1-200
+          echo "--- Gizmos.addGizmo body"
+          javap -cp "$MC" -p -c net.minecraft.gizmos.Gizmos | awk '/addGizmo\(/,/^$/' | grep -E "invoke|getstatic|areturn|athrow|new" | sed 's/^ *//' | cut -c1-170
+
       - name: Check the game got going and the hooks went in
         run: |
           if grep -iE "Mixin apply.*failed|InjectionError|InvalidInjectionException|MixinApplyError|Critical injection failure|MixinTransformerError" client.log; then
@@ -64,6 +79,7 @@ jobs:
           fi
           if grep -E "Unable to load languages" client.log; then echo "The language file could not be read"; exit 1; fi
           grep -E "Sound engine started" client.log || { echo "The sound engine did not start"; exit 1; }
+          grep -E "Wavefront: sound hooks ready; settings text loaded" client.log || { echo "The mod's text for the settings screen was not found"; grep -n "Wavefront: " client.log | head -5; exit 1; }
           if grep -E "^\s+at (com\.redsmods\.wavefront|wavefront)\." client.log | head -5 | grep .; then echo "The mod's own code threw an error"; exit 1; fi
           # Every class the hooks changed was written out while the game ran. Look through them for
           # the mod's own additions. (The classes are found by what is in them, not by name, because

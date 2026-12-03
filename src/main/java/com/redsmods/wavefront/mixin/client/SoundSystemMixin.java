@@ -300,6 +300,7 @@ public abstract class SoundSystemMixin {
         wavefront.mc.SoundClock.reset();
         wavefront.mc.Doppler.reset();
         wavefront.mc.ListenerState.reset();
+        wavefront.mc.Platform.reportStartUp();
     }
 
     private boolean isSoundBlacklisted(String soundName) {
