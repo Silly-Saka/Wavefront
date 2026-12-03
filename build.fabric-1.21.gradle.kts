@@ -36,9 +36,6 @@ blossom {
 }
 
 loom {
-    mixin {
-        defaultRefmapName.set("wavefront.refmap.json")
-    }
     runConfigs.all {
         ideConfigGenerated(false)
         runDir = "../../run"
@@ -76,6 +73,23 @@ dependencies {
     // Only needed to compile the two optional hooks. Neither mod has to be installed to play.
     modCompileOnly("com.terraformersmc:modmenu:$modmenuVersion") { isTransitive = false }
     compileOnly("de.maxhenkel.voicechat:voicechat-api:$voicechatApiVersion")
+}
+
+// The game exactly as a player would run it: the real, scrambled-name Minecraft with the finished
+// jar and Fabric API dropped in as mods. The start-up test on GitHub uses this, because it is
+// the only way to see that the translated names in the jar are right.
+val playedWith by configurations.creating { isTransitive = false }
+dependencies {
+    playedWith("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion+$mcVersion")
+}
+tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("prodClient") {
+    mods.from(tasks.remapJar)
+    mods.from(playedWith)
+    runDir = project.file("run")
+    // Minecraft 1.21 runs on Java 21, whatever this build itself is running on.
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    // Writes out every class the mod's hooks changed, so the test can check they went in.
+    jvmArgs.add("-Dmixin.debug.export=true")
 }
 
 java {

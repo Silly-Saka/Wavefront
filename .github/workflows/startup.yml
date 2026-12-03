@@ -39,12 +39,19 @@ jobs:
         run: |
           chmod +x gradlew
           ONLY="-Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64"
-          ./gradlew :${{ matrix.target }}:compileJava -q $ONLY
+          # Fabric on Minecraft 1.21 is launched as a player would have it: the real game with the
+          # finished jar in it. That is the only way to see the jar's translated names are right.
+          # Everything else is launched from the build, which for those is the same thing.
+          case "${{ matrix.target }}" in
+            1.21*-fabric) RUN=prodClient; PREPARE=remapJar ;;
+            *) RUN=runClient; PREPARE=compileJava ;;
+          esac
+          ./gradlew :${{ matrix.target }}:$PREPARE -q $ONLY
           export LIBGL_ALWAYS_SOFTWARE=1
           # No sound card either: this tells the audio library to play into nothing, so the
           # game's sound engine still starts and the mod's audio set-up runs for real.
           export ALSOFT_DRIVERS=null
-          (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 300 ./gradlew :${{ matrix.target }}:runClient $ONLY --stacktrace > client.log 2>&1 || true)
+          (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 300 ./gradlew :${{ matrix.target }}:$RUN $ONLY --stacktrace > client.log 2>&1 || true)
           echo "==== lines about the mod, sound and errors"
           grep -n -iE "wavefront|sound|openal|crash|exception|error|graphics backend|languages|Stopping" client.log | grep -v "^[0-9]*:/\\*\|ALSA lib\|libflite\|Narrator\|text2speech\|^[0-9]*:\s*at " | cut -c1-240 | head -80
           echo "==== last lines"
@@ -58,19 +65,21 @@ jobs:
           if grep -E "Unable to load languages" client.log; then echo "The language file could not be read"; exit 1; fi
           grep -E "Sound engine started" client.log || { echo "The sound engine did not start"; exit 1; }
           if grep -E "^\s+at (com\.redsmods\.wavefront|wavefront)\." client.log | head -5 | grep .; then echo "The mod's own code threw an error"; exit 1; fi
-          # NeoForge runs in the version's own folder, Fabric in one shared folder.
-          case "${{ matrix.target }}" in
-            *-fabric) OUT=run/.mixin.out/class ;;
-            *) OUT=versions/${{ matrix.target }}/run/.mixin.out/class ;;
-          esac
-          need() { # class file, text that must be in it, what it means
-            test -f "$OUT/$1.class" || { echo "The game never loaded $1 with the mod's hooks"; ls -R "$OUT" 2>/dev/null | head -30; exit 1; }
-            javap -p "$OUT/$1.class" | grep -q "$2" || { echo "Missing from $1: $3"; javap -p "$OUT/$1.class" | head -40; exit 1; }
-            echo "ok: $3"
+          # Every class the hooks changed was written out while the game ran. Look through them for
+          # the mod's own additions. (The classes are found by what is in them, not by name, because
+          # in the real game Minecraft's classes have scrambled names.)
+          mkdir -p seen
+          for OUT in run/.mixin.out versions/${{ matrix.target }}/run/.mixin.out; do
+            if [ -d "$OUT" ]; then find "$OUT" -name "*.class" -print0 | xargs -0 -r javap -p >> seen/all.txt 2>/dev/null || true; fi
+          done
+          test -s seen/all.txt || { echo "The game wrote out no changed classes at all"; exit 1; }
+          need() { # text that must be there, what it means
+            grep -q "$1" seen/all.txt || { echo "Missing: $2"; grep -n "class \|interface " seen/all.txt | head -40; exit 1; }
+            echo "ok: $2"
           }
-          need net/minecraft/client/sounds/SoundEngine onStopAll "the sound engine hooks (SoundSystemMixin)"
-          need net/minecraft/client/sounds/SoundEngine wrapInstanceToChannel "the playing-sounds hook (ShadowInstanceToChannelMixin)"
-          need com/mojang/blaze3d/audio/Channel playAtScheduledTime "the exact-timing hook (ChannelPlayMixin)"
-          need com/mojang/blaze3d/audio/Channel SourceAccessor "access to a sound's audio source (SourceAccessor)"
-          need 'net/minecraft/client/sounds/ChannelAccess$ChannelHandle' SourceManagerAccessor "access to a sound's channel (SourceManagerAccessor)"
+          need onStopAll "the sound engine hooks (SoundSystemMixin)"
+          need wrapInstanceToChannel "the playing-sounds hook (ShadowInstanceToChannelMixin)"
+          need playAtScheduledTime "the exact-timing hook (ChannelPlayMixin)"
+          need "implements.*SourceAccessor" "access to a sound's audio source (SourceAccessor)"
+          need "implements.*SourceManagerAccessor" "access to a sound's channel (SourceManagerAccessor)"
           echo "All five hooks went in, the sound engine started, and the language file loaded"
