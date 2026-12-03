@@ -2,8 +2,9 @@ name: Start-up test
 
 # Launches the game with the mod, once for each Minecraft version and mod loader, on a machine
 # with no screen and no sound card. It goes far enough to see that the mod loads, that its hooks
-# into the sound engine go in without an error, that the sound engine starts and that the
-# language file reads. It cannot tell whether anything sounds right.
+# into the sound engine go in without an error, that the sound engine starts and that the mod's
+# settings text is found. It cannot tell whether anything sounds right, and it never opens the
+# settings screen.
 on:
   workflow_dispatch:
   push:
@@ -51,26 +52,20 @@ jobs:
           # No sound card either: this tells the audio library to play into nothing, so the
           # game's sound engine still starts and the mod's audio set-up runs for real.
           export ALSOFT_DRIVERS=null
-          (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 300 ./gradlew :${{ matrix.target }}:$RUN $ONLY --stacktrace > client.log 2>&1 || true)
+          launch() {
+            (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 300 ./gradlew :${{ matrix.target }}:$RUN $ONLY --stacktrace > client.log 2>&1 || true)
+          }
+          launch
+          # NeoForge now and then trips over its own settings file the very first time it starts
+          # in a new folder, before any mod is involved. The second start is then fine.
+          if ! grep -q "Sound engine started" client.log && grep -q 'FMLConfig\$ConfigValue' client.log; then
+            echo "NeoForge tripped over its own settings file on the first start; starting once more"
+            launch
+          fi
           echo "==== lines about the mod, sound and errors"
           grep -n -iE "wavefront|sound|openal|crash|exception|error|graphics backend|languages|Stopping" client.log | grep -v "^[0-9]*:/\\*\|ALSA lib\|libflite\|Narrator\|text2speech\|^[0-9]*:\s*at " | cut -c1-240 | head -80
           echo "==== last lines"
           tail -n 25 client.log | cut -c1-240
-
-      - name: (temporary) How 1.21.11 collects debug drawings
-        if: matrix.target == '1.21.11-neoforge'
-        run: |
-          MC=$(ls versions/1.21.11-neoforge/build/moddev/artifacts/*.jar | grep -v sources | head -1); echo "$MC"
-          echo "--- Minecraft.tick calls mentioning sound or gizmo"
-          javap -cp "$MC" -p -c net.minecraft.client.Minecraft | awk '/public void tick\(\)/,/^$/' | grep -E "invoke" | grep -iE "sound|gizmo" | sed 's/^ *//' | cut -c1-170
-          echo "--- Minecraft.runTick calls mentioning tick( or gizmo"
-          javap -cp "$MC" -p -c net.minecraft.client.Minecraft | awk '/private void runTick\(boolean\)/,/^$/' | grep -E "invoke" | grep -iE "gizmo|Minecraft.tick" | sed 's/^ *//' | cut -c1-170
-          echo "--- Minecraft methods with gizmo in the name"
-          javap -cp "$MC" -p net.minecraft.client.Minecraft | grep -i gizmo
-          echo "--- Gizmos"
-          javap -cp "$MC" -p net.minecraft.gizmos.Gizmos | cut -c1-200
-          echo "--- Gizmos.addGizmo body"
-          javap -cp "$MC" -p -c net.minecraft.gizmos.Gizmos | awk '/addGizmo\(/,/^$/' | grep -E "invoke|getstatic|areturn|athrow|new" | sed 's/^ *//' | cut -c1-170
 
       - name: Check the game got going and the hooks went in
         run: |
