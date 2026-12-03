@@ -1,8 +1,20 @@
 package wavefront.mc;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
 import java.nio.file.Path;
 
-/** The few things that differ between mod loaders. */
+/**
+ * The few things that differ between mod loaders and between Minecraft versions. Keeping them
+ * here means the rest of the mod reads the same whichever version it is built for.
+ */
 public final class Platform {
     private Platform() {}
 
@@ -14,6 +26,46 @@ public final class Platform {
         /*return net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get();
         *///?} else {
         /*return net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get();
+        *///?}
+    }
+
+    /** A sound's name, such as "minecraft:block.stone.step". */
+    public static String soundName(SoundInstance sound) {
+        //? if >=1.21.11 {
+        return String.valueOf(sound.getIdentifier());
+        //?} else {
+        /*return String.valueOf(sound.getLocation());
+        *///?}
+    }
+
+    /** The block tag with this name, such as "minecraft:planks", or null if the name is not a valid one. */
+    public static TagKey<Block> blockTag(String name) {
+        //? if >=1.21.11 {
+        net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.tryParse(name);
+        //?} else {
+        /*net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(name);
+        *///?}
+        return id == null ? null : TagKey.create(Registries.BLOCK, id);
+    }
+
+    /** Shows the player a line of text: above the hotbar, or in chat. */
+    public static void tell(Component text, boolean aboveHotbar) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) return;
+        //? if >=26.1 {
+        if (aboveHotbar) client.player.sendOverlayMessage(text);
+        else client.player.sendSystemMessage(text);
+        //?} else {
+        /*client.player.displayClientMessage(text, aboveHotbar);
+        *///?}
+    }
+
+    /** The picture the game uses for this block's breaking particles: in practice, its main texture. */
+    public static TextureAtlasSprite mainTexture(BlockState state) {
+        //? if >=26.1 {
+        return Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite();
+        //?} else {
+        /*return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(state);
         *///?}
     }
 }

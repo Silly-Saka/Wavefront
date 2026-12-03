@@ -27,12 +27,24 @@ stonecutter {
 			}
 		}
 
-		mc("26.1", listOf("fabric"))
-		mc("26.2", listOf("fabric"))
-		mc("26.3", listOf("fabric"))
-		// NeoForge is built with its own tools, so it has its own build script.
+		// To build just one jar quickly (the builds on GitHub do this), pass -Pwavefront.only=26.3-fabric.
+		// Only that version is then set up, plus the one the source files are kept in.
+		val only = providers.gradleProperty("wavefront.only").orNull
+		fun wanted(name: String) = only == null || name == only || name == "26.1-fabric"
+
+		// Minecraft 26 and newer: the game's code comes with readable names.
 		for (version in listOf("26.1", "26.2", "26.3")) {
-			vers("$version-neoforge", version).buildscript = "build.neoforge.gradle.kts"
+			if (wanted("$version-fabric")) vers("$version-fabric", version)
+			// NeoForge is built with its own tools, so it has its own build script.
+			if (wanted("$version-neoforge")) vers("$version-neoforge", version).buildscript = "build.neoforge.gradle.kts"
+		}
+		// Minecraft 1.21: the game's code comes scrambled, and the Fabric build has to translate
+		// names back and forth, so it has its own build script too. Each jar covers a few versions
+		// that are the same underneath: 1.21-1.21.1, 1.21.2-1.21.3, 1.21.4, 1.21.5, 1.21.6-1.21.8,
+		// 1.21.9-1.21.10 and 1.21.11.
+		for (version in listOf("1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11")) {
+			if (wanted("$version-fabric")) vers("$version-fabric", version).buildscript = "build.fabric-1.21.gradle.kts"
+			if (wanted("$version-neoforge")) vers("$version-neoforge", version).buildscript = "build.neoforge.gradle.kts"
 		}
 
 		vcsVersion = "26.1-fabric"

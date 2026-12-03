@@ -5,7 +5,6 @@ import com.redsmods.wavefront.config.Config;
 import lombok.Getter;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.openal.AL10;
@@ -52,8 +51,8 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
     private boolean originalStopped = false, echoStopped = false;
     private int stopCountdown = -1;
 
-    public RedPermeatedSoundInstance(Identifier soundID, Sound sound, SoundSource category, Vec3 position, float volume, float pitch, SoundInstance wrapped, float permeationIndex, float attenuationMultiplier) {
-        super(soundID, sound, category,position, volume, pitch, wrapped, attenuationMultiplier);
+    public RedPermeatedSoundInstance(Sound sound, SoundSource category, Vec3 position, float volume, float pitch, SoundInstance wrapped, float permeationIndex, float attenuationMultiplier) {
+        super(sound, category,position, volume, pitch, wrapped, attenuationMultiplier);
         this.permeationIndex = permeationIndex;
         this.targetMuffle = permeationIndex;
         super.updatePos();
@@ -216,7 +215,7 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
 
     /** Wavefront: a second copy of this sound, to be used as one of its echoes. */
     public RedPermeatedSoundInstance newEchoCopy(Vec3 position, float volume) {
-        RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(getIdentifier(), getSound(), getSource(),
+        RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(getSound(), getSource(),
                 position, volume, getPitch(), wrappedSound(), 1f, 1f);
         copy.setFixedEcho(true);
         return copy;

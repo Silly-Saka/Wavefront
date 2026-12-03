@@ -1,6 +1,5 @@
 package wavefront.mc;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.level.block.Block;
@@ -45,9 +44,11 @@ public final class TextureOpenness {
 
     private static double measure(Block block) {
         try {
-            TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager().getBlockStateModelSet()
-                    .getParticleMaterial(block.defaultBlockState()).sprite();
+            TextureAtlasSprite sprite = Platform.mainTexture(block.defaultBlockState());
+            // Newer versions keep a note of whether a texture has any see-through part at all.
+            //? if >=26.1 {
             if (!sprite.transparency().hasTransparent()) return 0;
+            //?}
             SpriteContents contents = sprite.contents();
             int width = contents.width(), height = contents.height();
             if (width <= 0 || height <= 0) return 0;

@@ -25,7 +25,6 @@ import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import com.redsmods.wavefront.storageclasses.*;
 import com.redsmods.wavefront.wrappers.*;
 import net.minecraft.tags.BlockTags;
@@ -310,7 +309,6 @@ public class RaycastingHelper {
 
             // Get original sound properties
             SoundInstance originalSound = avgData.soundEntity.sound;
-            Identifier soundId = originalSound.getIdentifier();
             if(avgData.totalWeight == 0 && originalSound instanceof RedTickableInstance) {
                 ((RedTickableInstance) originalSound).setTargetVolume(0);
                 ((RedTickableInstance) originalSound).setTargetPosition(((RedTickableInstance) originalSound).getOriginalPosition());
@@ -350,14 +348,14 @@ public class RaycastingHelper {
                 ((RedTickableInstance) originalSound).setAttenuationMultiplier(attenuationMultiplier);
                 return;
             } else if (((RedSoundInstance) originalSound) instanceof TickableSoundInstance) {
-                newSound = new RedTickableInstance(soundId,originalSound.getSound(),originalSound.getSource(),targetPosition,Math.max(0.001f, Math.min(1.0f, adjustedVolume)),Math.max(0.5f, Math.min(2.0f, adjustedPitch)),((RedSoundInstance) originalSound).getOriginal(), attenuationMultiplier);
+                newSound = new RedTickableInstance(originalSound.getSound(),originalSound.getSource(),targetPosition,Math.max(0.001f, Math.min(1.0f, adjustedVolume)),Math.max(0.5f, Math.min(2.0f, adjustedPitch)),((RedSoundInstance) originalSound).getOriginal(), attenuationMultiplier);
             } else {
-                newSound = new RedTickableInstance(soundId,originalSound.getSound(),originalSound.getSource(),targetPosition,Math.max(0.001f, Math.min(1.0f, adjustedVolume)),Math.max(0.5f, Math.min(2.0f, adjustedPitch)),((RedSoundInstance) originalSound).getOriginal(), attenuationMultiplier);
+                newSound = new RedTickableInstance(originalSound.getSound(),originalSound.getSource(),targetPosition,Math.max(0.001f, Math.min(1.0f, adjustedVolume)),Math.max(0.5f, Math.min(2.0f, adjustedPitch)),((RedSoundInstance) originalSound).getOriginal(), attenuationMultiplier);
             }
 
             soundInstanceMap.put(((RedSoundInstance) originalSound).getOriginal(),newSound);
-            if (Config.getInstance().debug == DebugType.ACTION_BAR) client.player.sendOverlayMessage(Component.literal(((RedSoundInstance) originalSound).getOriginal().toString()));
-            if (Config.getInstance().debug == DebugType.CHAT) client.player.sendSystemMessage(Component.literal(((RedSoundInstance) originalSound).getOriginal().toString()));
+            if (Config.getInstance().debug == DebugType.ACTION_BAR) wavefront.mc.Platform.tell(Component.literal(((RedSoundInstance) originalSound).getOriginal().toString()), true);
+            if (Config.getInstance().debug == DebugType.CHAT) wavefront.mc.Platform.tell(Component.literal(((RedSoundInstance) originalSound).getOriginal().toString()), false);
 
             queueSound(newSound);
 
@@ -380,7 +378,6 @@ public class RaycastingHelper {
 
             // Get original sound properties
             SoundInstance originalSound = avgData.soundEntity.sound;
-            Identifier soundId = originalSound.getIdentifier();
 
             // Calculate adjusted volume based on ray count and weight (confidence-based)
             float baseVolume;
@@ -443,11 +440,11 @@ public class RaycastingHelper {
 
             RedPermeatedSoundInstance newSound;
             // Create positioned sound with adjustments
-            newSound = new RedPermeatedSoundInstance(soundId,originalSound.getSound(),originalSound.getSource(),targetPosition,Math.max(0.01f, adjustedVolume),adjustedPitch,((RedSoundInstance) originalSound).getOriginal(), permeationIndex, attenuationMultiplier);
+            newSound = new RedPermeatedSoundInstance(originalSound.getSound(),originalSound.getSource(),targetPosition,Math.max(0.01f, adjustedVolume),adjustedPitch,((RedSoundInstance) originalSound).getOriginal(), permeationIndex, attenuationMultiplier);
             soundPermInstanceMap.put(((RedSoundInstance) originalSound).getOriginal(), newSound);
 
-            if (Config.getInstance().debug == DebugType.ACTION_BAR) client.player.sendOverlayMessage(Component.literal(((RedSoundInstance) originalSound).getOriginal().toString()));
-            else if (Config.getInstance().debug == DebugType.CHAT) client.player.sendSystemMessage(Component.literal(((RedSoundInstance) originalSound).getOriginal().toString()));
+            if (Config.getInstance().debug == DebugType.ACTION_BAR) wavefront.mc.Platform.tell(Component.literal(((RedSoundInstance) originalSound).getOriginal().toString()), true);
+            else if (Config.getInstance().debug == DebugType.CHAT) wavefront.mc.Platform.tell(Component.literal(((RedSoundInstance) originalSound).getOriginal().toString()), false);
 
             queueSound(newSound);
 
@@ -469,7 +466,7 @@ public class RaycastingHelper {
                 : avgData.soundEntity.position;
 
         long deadline = roundDeadline;
-        double coupling = wavefront.acoustics.StructureBorne.coupling(String.valueOf(originalSound.getIdentifier()));
+        double coupling = wavefront.acoustics.StructureBorne.coupling(wavefront.mc.Platform.soundName(originalSound));
         AcousticSolver.Solved solved = AcousticSolver.solveShared(world, player, playerPos, sourcePos, deadline, coupling);
         // Out of time before the ways round were found. A sound already playing keeps what it has,
         // and is looked at again next round, so it never dips for a moment.
@@ -498,7 +495,7 @@ public class RaycastingHelper {
         if (originalSound instanceof RedTickableInstance) return; // classic-mode sound left over from a settings change
 
         SoundInstance original = ((RedSoundInstance) originalSound).getOriginal();
-        RedPermeatedSoundInstance newSound = new RedPermeatedSoundInstance(originalSound.getIdentifier(),
+        RedPermeatedSoundInstance newSound = new RedPermeatedSoundInstance(
                 originalSound.getSound(), originalSound.getSource(), solved.position,
                 Math.max(0.01f, volume), pitch, original, 1f, 1f);
         newSound.setBandGains(solved.gain, solved.gainLF, solved.gainHF, true);
@@ -507,10 +504,10 @@ public class RaycastingHelper {
         newSound.setDelaySeconds(solved.seconds); // 343 blocks per second in air, faster under water
         soundPermInstanceMap.put(original, newSound);
 
-        if (Config.getInstance().debug == DebugType.ACTION_BAR) client.player.sendOverlayMessage(Component.literal(
-                physicsDebugLine(original, solved)));
-        else if (Config.getInstance().debug == DebugType.CHAT) client.player.sendSystemMessage(Component.literal(
-                physicsDebugLine(original, solved)));
+        if (Config.getInstance().debug == DebugType.ACTION_BAR) wavefront.mc.Platform.tell(Component.literal(
+                physicsDebugLine(original, solved)), true);
+        else if (Config.getInstance().debug == DebugType.CHAT) wavefront.mc.Platform.tell(Component.literal(
+                physicsDebugLine(original, solved)), false);
 
         queueSound(newSound);
         if (!lateInRound) queueEchoes(world, player, playerPos, sourcePos, originalSound, original, newSound, echoVolume, pitch);
@@ -518,7 +515,7 @@ public class RaycastingHelper {
 
     /** Wavefront: the line shown by the debug setting for each new sound. */
     private static String physicsDebugLine(SoundInstance original, AcousticSolver.Solved solved) {
-        return String.format("%s  gain %.2f  bass %.2f +%.2f%s  treble %.2f  path %.1f  delay %.0f ms%s", original.getIdentifier(),
+        return String.format("%s  gain %.2f  bass %.2f +%.2f%s  treble %.2f  path %.1f  delay %.0f ms%s", wavefront.mc.Platform.soundName(original),
                 solved.gain, solved.gainLF, solved.bassSend, (solved.waveBass ? String.format(" (wave, %.0f ms)", wavefront.mc.BassLayer.lastMillis) : "") + (solved.throughBlocks ? " (through blocks)" : ""),
                 solved.gainHF, solved.pathLength, solved.seconds * 1000f, SoundClock.supported() ? "" : " (no exact timing)");
     }
@@ -541,7 +538,7 @@ public class RaycastingHelper {
             if (continuous && !cfg.echoContinuous) return;
 
             for (AcousticSolver.EchoResult echo : AcousticSolver.echoes(world, player, playerPos, sourcePos, echoLoudness(playerPos, sourcePos, volume))) {
-                RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(originalSound.getIdentifier(),
+                RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(
                         originalSound.getSound(), originalSound.getSource(), echo.position,
                         Math.max(0.01f, volume), pitch, original, 1f, 1f);
                 copy.setFixedEcho(true);
@@ -1259,7 +1256,11 @@ public class RaycastingHelper {
     }
 
     public static Vec3 calculateReflection(Vec3 incident, Direction hitSide) {
+        //? if >=1.21.2 {
         Vec3 normal = Vec3.atLowerCornerOf(hitSide.getUnitVec3i());
+        //?} else {
+        /*Vec3 normal = Vec3.atLowerCornerOf(hitSide.getNormal());
+        *///?}
 
         // Reflection formula: R = I - 2(I·N)N
         // Where I is incident vector, N is normal, R is reflected vector

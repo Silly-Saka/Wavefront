@@ -2,7 +2,6 @@ package wavefront.mc;
 
 import com.redsmods.wavefront.config.Config;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -41,7 +40,7 @@ public final class SoundDots {
     private static final AtomicInteger COUNT = new AtomicInteger();
 
     public static boolean on() {
-        return Config.getInstance().soundDots;
+        return Draw.AVAILABLE && Config.getInstance().soundDots;
     }
 
     /**
@@ -151,7 +150,7 @@ public final class SoundDots {
     private static void draw(Mark m, int colour) {
         Vec3 centre = new Vec3(m.x, m.y, m.z);
         if (m.shape == DOT) {
-            Gizmos.point(centre, colour, 7f);
+            Draw.point(centre, colour, 7f);
             return;
         }
         // Two directions lying in the surface, turned by the mark's own angle.
@@ -161,19 +160,19 @@ public final class SoundDots {
         else if (m.axis == 1) { u = new Vec3(c, 0, s); v = new Vec3(-s, 0, c); }
         else { u = new Vec3(c, s, 0); v = new Vec3(-s, c, 0); }
         if (m.shape == CROSS) {
-            Gizmos.line(centre.subtract(u), centre.add(u), colour, 3f);
-            Gizmos.line(centre.subtract(v), centre.add(v), colour, 3f);
+            Draw.line(centre.subtract(u), centre.add(u), colour, 3f, false);
+            Draw.line(centre.subtract(v), centre.add(v), colour, 3f, false);
         } else if (m.shape == TRIANGLE) {
             Vec3 a = centre.add(u), b = centre.add(u.scale(-0.5)).add(v.scale(0.87)), d = centre.add(u.scale(-0.5)).add(v.scale(-0.87));
-            Gizmos.line(a, b, colour, 3f);
-            Gizmos.line(b, d, colour, 3f);
-            Gizmos.line(d, a, colour, 3f);
+            Draw.line(a, b, colour, 3f, false);
+            Draw.line(b, d, colour, 3f, false);
+            Draw.line(d, a, colour, 3f, false);
         } else {
             Vec3 a = centre.add(u), b = centre.add(v), d = centre.subtract(u), e = centre.subtract(v);
-            Gizmos.line(a, b, colour, 3f);
-            Gizmos.line(b, d, colour, 3f);
-            Gizmos.line(d, e, colour, 3f);
-            Gizmos.line(e, a, colour, 3f);
+            Draw.line(a, b, colour, 3f, false);
+            Draw.line(b, d, colour, 3f, false);
+            Draw.line(d, e, colour, 3f, false);
+            Draw.line(e, a, colour, 3f, false);
         }
     }
 

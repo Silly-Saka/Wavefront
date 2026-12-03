@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "*"
+loaderVersion = "[1,)"
 issueTrackerURL = "${issues}"
 license = "${license}"
 
@@ -10,7 +10,7 @@ displayName = "${name}"
 authors = "Silly-Saka"
 credits = "Built on Sound Physics Perfected by RedLife, with contributions from Souldbminer and Tellinq"
 description = "${description}"
-iconFile = "assets/${id}/icon.png"
+${icon_key} = "assets/${id}/icon.png"
 
 [[mixins]]
 config = "wavefront.neoforge.mixins.json"
@@ -18,7 +18,7 @@ config = "wavefront.neoforge.mixins.json"
 [["dependencies.${id}"]]
 modId = "neoforge"
 type = "required"
-versionRange = "[${forge_version},)"
+versionRange = "${neoforge_range}"
 ordering = "NONE"
 side = "CLIENT"
 

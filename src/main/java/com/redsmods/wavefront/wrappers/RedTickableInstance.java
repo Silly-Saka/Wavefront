@@ -10,7 +10,6 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
-import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
@@ -18,7 +17,6 @@ import java.util.List;
 
 @Getter
 public class RedTickableInstance implements TickableSoundInstance {
-    private final Identifier location;
     private final Sound sound;
     private final SoundSource source;
     @Setter private float attenuationMultiplier;
@@ -38,8 +36,7 @@ public class RedTickableInstance implements TickableSoundInstance {
     /** Wavefront: how fast the real sound source is moving, in blocks per second. */
     protected Vec3 sourceVelocity = Vec3.ZERO;
 
-    public RedTickableInstance(Identifier location, Sound sound, SoundSource source, Vec3 position, float volume, float pitch, SoundInstance wrapped, float attenuationMultiplier) {
-        this.location = location;
+    public RedTickableInstance(Sound sound, SoundSource source, Vec3 position, float volume, float pitch, SoundInstance wrapped, float attenuationMultiplier) {
         this.sound = sound;
         this.source = source;
         this.x = position.x;

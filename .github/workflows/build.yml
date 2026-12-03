@@ -27,21 +27,24 @@ jobs:
       fail-fast: false
       matrix:
         # One jar per Minecraft version and mod loader.
-        target: [26.3-fabric, 26.3-neoforge, 26.2-fabric, 26.2-neoforge, 26.1-fabric, 26.1-neoforge]
+        target: [26.3-fabric, 26.3-neoforge, 26.2-fabric, 26.2-neoforge, 26.1-fabric, 26.1-neoforge, 1.21.11-fabric, 1.21.11-neoforge, 1.21.10-fabric, 1.21.10-neoforge, 1.21.8-fabric, 1.21.8-neoforge, 1.21.5-fabric, 1.21.5-neoforge, 1.21.4-fabric, 1.21.4-neoforge, 1.21.3-fabric, 1.21.3-neoforge, 1.21.1-fabric, 1.21.1-neoforge]
     steps:
       - uses: actions/checkout@v6
 
+      # Minecraft 1.21 is built and run with Java 21, Minecraft 26 with Java 25. Gradle itself runs on 25.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 25
+          java-version: |
+            21
+            25
 
       - uses: gradle/actions/setup-gradle@v5
 
       - name: Build the jar
         run: |
           chmod +x gradlew
-          ./gradlew :${{ matrix.target }}:build --stacktrace
+          ./gradlew :${{ matrix.target }}:build -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 --stacktrace
 
       - name: Check the jar has what it needs
         run: |

@@ -3,8 +3,6 @@ package wavefront.mc;
 import com.redsmods.wavefront.config.Config;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import wavefront.acoustics.BassField;
@@ -40,6 +38,7 @@ public final class Visualiser {
      */
     private static boolean allowedHere() {
         Minecraft client = Minecraft.getInstance();
+        if (!Draw.AVAILABLE) return false; // this Minecraft version has nothing to draw with
         return client.hasSingleplayerServer() && client.getSingleplayerServer() != null && !client.getSingleplayerServer().isPublished();
     }
 
@@ -77,21 +76,21 @@ public final class Visualiser {
         for (Trace t : TRACES) {
             // Stop a little short of the eye so the lines do not fill the view.
             Vec3 ear = t.listener.add(t.source.subtract(t.listener).normalize().scale(0.4)).add(0, -0.3, 0);
-            Gizmos.line(t.source, ear, t.blocked ? BLOCKED : CLEAR, 2f).setAlwaysOnTop();
+            Draw.line(t.source, ear, t.blocked ? BLOCKED : CLEAR, 2f, true);
             if (t.routes != null) {
                 for (double[][] points : t.routes) {
                     for (int i = 1; i < points.length; i++) {
                         Vec3 a = new Vec3(points[i - 1][0], points[i - 1][1], points[i - 1][2]);
                         Vec3 b = i == points.length - 1 ? ear : new Vec3(points[i][0], points[i][1], points[i][2]);
-                        Gizmos.line(a, b, BENT, 2f).setAlwaysOnTop();
+                        Draw.line(a, b, BENT, 2f, true);
                     }
                 }
             }
             if (t.solid != null) {
                 for (int[] cell : t.solid.cells) {
-                    Gizmos.cuboid(new BlockPos(cell[0], cell[1], cell[2]), GizmoStyle.stroke(SOLID)).setAlwaysOnTop();
+                    Draw.block(new BlockPos(cell[0], cell[1], cell[2]), SOLID);
                 }
-                Gizmos.line(new Vec3(t.solid.from[0], t.solid.from[1], t.solid.from[2]), ear, SOLID, 2f).setAlwaysOnTop();
+                Draw.line(new Vec3(t.solid.from[0], t.solid.from[1], t.solid.from[2]), ear, SOLID, 2f, true);
             }
         }
     }
@@ -108,7 +107,7 @@ public final class Visualiser {
                 if (wave == null) continue;
                 double relative = BassMix.relative(wave, field.usual(px, y, pz));
                 if (relative != relative) continue; // NaN: nothing known here
-                Gizmos.point(new Vec3(px, y, pz), colour(10 * Math.log10(Math.max(relative, 1e-6))), 8f);
+                Draw.point(new Vec3(px, y, pz), colour(10 * Math.log10(Math.max(relative, 1e-6))), 8f);
             }
         }
     }

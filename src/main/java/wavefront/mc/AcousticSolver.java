@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -189,8 +188,8 @@ public final class AcousticSolver {
             // A block the database has never heard of (usually from another mod): try its tags,
             // then guess from the sound it makes when you walk on it.
             for (Map.Entry<String, String> e : db.tagFallbacks().entrySet()) {
-                Identifier tagId = Identifier.tryParse(e.getKey());
-                if (tagId != null && state.is(TagKey.create(Registries.BLOCK, tagId))) {
+                TagKey<Block> tag = Platform.blockTag(e.getKey());
+                if (tag != null && state.is(tag)) {
                     material = db.material(e.getValue());
                     break;
                 }

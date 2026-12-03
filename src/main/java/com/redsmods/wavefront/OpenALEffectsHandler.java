@@ -46,11 +46,9 @@ public class OpenALEffectsHandler {
             EnhancedReverbData reverbData = RaycastingHelper.getEnhancedReverbData();
 
             if (Config.getInstance().reverbTuning == DebugType.CHAT) {
-                Minecraft client = Minecraft.getInstance();
-                if (client.player != null) client.player.sendSystemMessage(Component.literal(reverbData.toString()));
+                wavefront.mc.Platform.tell(Component.literal(reverbData.toString()), false);
             } else if (Config.getInstance().reverbTuning == DebugType.ACTION_BAR) {
-                Minecraft client = Minecraft.getInstance();
-                if (client.player != null) client.player.sendOverlayMessage(Component.literal(reverbData.toString()));
+                wavefront.mc.Platform.tell(Component.literal(reverbData.toString()), true);
             }
 
             if (RaycastingHelper.getDistanceFromWallEchoDenom() == 0 ||

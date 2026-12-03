@@ -8,15 +8,12 @@ import com.redsmods.wavefront.config.Tags.FloatSlider;
 import com.redsmods.wavefront.config.Tags.IntSlider;
 import com.redsmods.wavefront.config.Tags.SerialEntry;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -107,7 +104,9 @@ public class WavefrontScreen extends Screen {
 
         out.add(topic(placed, "structure", "structureBorne", List.of("structureStrength", "structureRange"), List.of()));
 
-        out.add(topic(placed, "dots", "soundDots", List.of("soundDotAmount"), List.of()));
+        // Sound dots and the two "show" tools draw in the world, which needs Minecraft 1.21.11 or newer.
+        if (wavefront.mc.Draw.AVAILABLE) out.add(topic(placed, "dots", "soundDots", List.of("soundDotAmount"), List.of()));
+        else placed.addAll(List.of("soundDots", "soundDotAmount", "showSoundPaths", "showBassField"));
 
         // Reverb: the main values, then one group per set of fine-tuning values.
         List<String> reverbMain = List.of("raysCast", "raysBounced", "maxRayLength", "bounceAbsorptionMultiplier");
@@ -129,7 +128,9 @@ public class WavefrontScreen extends Screen {
 
         // General: whatever belongs to no single topic, plus anything not placed above.
         List<String> general = new ArrayList<>(List.of("tickRate", "procRange", "maxSounds", "volumeMultiplier", "disableFXOnUI"));
-        List<String> tools = List.of("debug", "showSoundPaths", "showBassField", "soundBlacklist", "soundTickBlacklist");
+        List<String> tools = wavefront.mc.Draw.AVAILABLE
+                ? List.of("debug", "showSoundPaths", "showBassField", "soundBlacklist", "soundTickBlacklist")
+                : List.of("debug", "soundBlacklist", "soundTickBlacklist");
         placed.addAll(general);
         placed.addAll(tools);
         for (String name : settings.keySet()) {
@@ -424,8 +425,40 @@ public class WavefrontScreen extends Screen {
 
     // ------------------------------------------------------------------ drawing
 
+    // The game draws a screen in two steps: the backdrop, then the buttons. The row panels have to
+    // go between the two, and the labels after both. Where that "between" is moved in Minecraft
+    // 1.21.6, and the drawing calls were renamed in 26.1, hence the three versions below.
+
+    //? if >=26.1 {
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        drawUnder(new Gfx(graphics));
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        drawOver(new Gfx(graphics));
+    }
+    //?} else if >=1.21.6 {
+    /*@Override
+    public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        drawUnder(new Gfx(graphics));
+        super.render(graphics, mouseX, mouseY, partialTick);
+        drawOver(new Gfx(graphics));
+    }
+    *///?} else {
+    /*@Override
+    public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        drawUnder(new Gfx(graphics));
+    }
+
+    @Override
+    public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        drawOver(new Gfx(graphics));
+    }
+    *///?}
+
+    /** What sits behind the buttons and sliders. */
+    private void drawUnder(Gfx g) {
         if (pending != null) {
             g.fill(0, 0, this.width, this.height, DIM);
             int w = Math.min(300, this.width - 40), x = (this.width - w) / 2, y = this.height / 2 - 50;
@@ -433,25 +466,27 @@ public class WavefrontScreen extends Screen {
             g.outline(x - 10, y - 10, w + 20, this.height / 2 + 64 - y, ACCENT);
             g.text(this.font, Component.translatable(UI + "prompt.title"), x, y, TEXT, true);
             String preset = Component.translatable(UI + "quality." + Config.stored().qualityPreset.name().toLowerCase(Locale.ROOT)).getString();
-            g.textWithWordWrap(this.font, Component.translatable(UI + "prompt.body", preset,
+            g.wrapped(this.font, Component.translatable(UI + "prompt.body", preset,
                     Component.translatable(CFG + pending.setting().name).getString()), x, y + 16, w, MUTED);
-            super.extractRenderState(g, mouseX, mouseY, partialTick);
             return;
         }
 
         // Row panels go down first so the buttons and sliders draw on top of them.
-        g.enableScissor(left - 2, listTop, left + columnWidth + 2, listBottom);
+        g.clip(left - 2, listTop, left + columnWidth + 2, listBottom);
         for (Panel p : panels) {
             g.fill(p.x(), p.y(), p.x() + p.w(), p.y() + p.h(), PANEL);
             g.outline(p.x(), p.y(), p.w(), p.h(), p.open() ? ACCENT : BORDER);
         }
-        g.disableScissor();
+        g.clipOff();
+    }
 
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    /** What sits in front of the buttons and sliders. */
+    private void drawOver(Gfx g) {
+        if (pending != null) return;
 
-        g.enableScissor(left - 2, listTop, left + columnWidth + 2, listBottom);
+        g.clip(left - 2, listTop, left + columnWidth + 2, listBottom);
         for (Label l : labels) g.text(this.font, l.text(), l.x(), l.y(), l.color(), l.shadow());
-        g.disableScissor();
+        g.clipOff();
 
         // Header: title, Quality highlight and a line saying what the current Quality means.
         QualityPreset preset = Config.stored().qualityPreset;
@@ -605,18 +640,34 @@ public class WavefrontScreen extends Screen {
             }
         }
 
+        // Minecraft 1.21.9 changed how mouse and key presses are handed to a control.
+        //? if >=1.21.9 {
         @Override
-        public void onRelease(MouseButtonEvent event) {
+        public void onRelease(net.minecraft.client.input.MouseButtonEvent event) {
             super.onRelease(event);
             askIfWaiting();
         }
 
         @Override
-        public boolean keyPressed(KeyEvent event) {
+        public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
             boolean handled = super.keyPressed(event);
             askIfWaiting();
             return handled;
         }
+        //?} else {
+        /*@Override
+        public void onRelease(double mouseX, double mouseY) {
+            super.onRelease(mouseX, mouseY);
+            askIfWaiting();
+        }
+
+        @Override
+        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+            boolean handled = super.keyPressed(keyCode, scanCode, modifiers);
+            askIfWaiting();
+            return handled;
+        }
+        *///?}
 
         private void askIfWaiting() {
             if (!waiting) return;

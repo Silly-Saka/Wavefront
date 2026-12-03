@@ -48,8 +48,14 @@ public abstract class SoundSystemMixin {
 
     @Shadow public abstract void tick(boolean paused);
 
+    // From Minecraft 1.21.6 on, playing a sound reports back how it went. Before that it reported nothing.
+    //? if >=1.21.6 {
     @Inject(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;", at = @At("HEAD"), cancellable = true)
     private void onSoundPlay(SoundInstance sound, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
+    //?} else {
+    /*@Inject(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V", at = @At("HEAD"), cancellable = true)
+    private void onSoundPlay(SoundInstance sound, CallbackInfo cir) {
+    *///?}
         if (!fxHandler.efxInitialized) {
             fxHandler.initializeReverb();
         }
@@ -86,7 +92,7 @@ public abstract class SoundSystemMixin {
                 }
 
                 // Get sound ID
-                String soundId = sound.getIdentifier().toString();
+                String soundId = wavefront.mc.Platform.soundName(sound);
 
                 // Create sound data object
                 RedSoundInstance redSoundData = new RedSoundInstance(sound);
@@ -117,7 +123,11 @@ public abstract class SoundSystemMixin {
     @Inject(
             method = "tick(Z)V",
             at = @At(value = "INVOKE",
+                    //? if >=1.21.6 {
                     target = "Lnet/minecraft/client/sounds/SoundEngine;tickInGameSound()V",
+                    //?} else {
+                    /*target = "Lnet/minecraft/client/sounds/SoundEngine;tickNonPaused()V",
+                    *///?}
                     shift = At.Shift.AFTER)
     )
     private void onSoundTick(boolean paused, CallbackInfo ci) {

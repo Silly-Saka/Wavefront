@@ -10,6 +10,9 @@ val modId = property("mod.id").toString()
 val modVersion = property("mod.version").toString()
 val mcVersion = property("mod.mc_version").toString()
 val neoforgeVersion = property("deps.neoforge_version").toString()
+// Minecraft 1.21 runs on Java 21. Minecraft 26 and newer need Java 25.
+val modern = !mcVersion.startsWith("1.")
+val javaVersion = if (modern) 25 else 21
 
 version = "$modVersion+$mcVersion-neoforge"
 group = property("mod.group").toString()
@@ -53,8 +56,13 @@ dependencies {
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
+        languageVersion = JavaLanguageVersion.of(javaVersion)
     }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    // Show every mistake at once rather than the first hundred.
+    options.compilerArgs.addAll(listOf("-Xmaxerrs", "1000"))
 }
 
 tasks.jar {
@@ -75,7 +83,10 @@ val resourceValues = mapOf(
     "source" to project.property("mod.source").toString(),
     "issues" to project.property("mod.issues").toString(),
     "license" to project.property("mod.license").toString(),
-    "forge_version" to neoforgeVersion,
+    // Which NeoForge versions the jar accepts. For 1.21 the Minecraft version already narrows it down.
+    "neoforge_range" to if (modern) "[$neoforgeVersion,)" else "[21.0.0-beta,)",
+    // NeoForge renamed the setting that points at the mod's picture.
+    "icon_key" to if (modern) "iconFile" else "logoFile",
 )
 
 tasks.processResources {
