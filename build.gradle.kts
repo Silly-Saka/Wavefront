@@ -80,6 +80,8 @@ loom {
     runConfigs.all {
         ideConfigGenerated(stonecutter.current.isActive)
         runDir = "../../run" // This sets the run folder for all mc versions to the same folder. Remove this line if you want individual run folders.
+        // Writes out every class the mod's hooks changed, so the start-up test can check they went in.
+        vmArg("-Dmixin.debug.export=true")
     }
 
     runConfigs.remove(runConfigs["server"]) // Removes server run configs

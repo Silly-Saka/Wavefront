@@ -1,17 +1,23 @@
 name: Start-up test
 
-# Launches the game with the mod on a machine with no screen and no sound card, far enough to
-# see that the mod's hooks into the sound engine go in without an error. It cannot tell whether
-# anything sounds right.
+# Launches the game with the mod, once for each Minecraft version and mod loader, on a machine
+# with no screen and no sound card. It goes far enough to see that the mod loads, that its hooks
+# into the sound engine go in without an error, that the sound engine starts and that the
+# language file reads. It cannot tell whether anything sounds right.
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, versions]
 
 jobs:
-  neoforge:
+  launch:
+    name: ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [26.3-fabric, 26.3-neoforge, 26.2-fabric, 26.2-neoforge, 26.1-fabric, 26.1-neoforge]
     steps:
       - uses: actions/checkout@v6
 
@@ -24,17 +30,17 @@ jobs:
 
       - name: Install a virtual screen
         # No graphics card here, so drawing is done in software: Mesa for OpenGL, lavapipe for Vulkan.
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 vulkan-tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1
 
-      - name: Launch the NeoForge client for a few minutes
+      - name: Launch the game for a few minutes
         run: |
           chmod +x gradlew
-          ./gradlew :26.3-neoforge:compileJava -q
+          ./gradlew :${{ matrix.target }}:compileJava -q
           export LIBGL_ALWAYS_SOFTWARE=1
           # No sound card either: this tells the audio library to play into nothing, so the
           # game's sound engine still starts and the mod's audio set-up runs for real.
           export ALSOFT_DRIVERS=null
-          (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 300 ./gradlew :26.3-neoforge:runClient --stacktrace > client.log 2>&1 || true)
+          (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 300 ./gradlew :${{ matrix.target }}:runClient --stacktrace > client.log 2>&1 || true)
           echo "==== lines about the mod, sound and errors"
           grep -n -iE "wavefront|sound|openal|crash|exception|error|graphics backend|languages|Stopping" client.log | grep -v "^[0-9]*:/\\*\|ALSA lib\|libflite\|Narrator\|text2speech\|^[0-9]*:\s*at " | cut -c1-240 | head -80
           echo "==== last lines"
@@ -48,9 +54,13 @@ jobs:
           if grep -E "Unable to load languages" client.log; then echo "The language file could not be read"; exit 1; fi
           grep -E "Sound engine started" client.log || { echo "The sound engine did not start"; exit 1; }
           if grep -E "^\s+at (com\.redsmods\.wavefront|wavefront)\." client.log | head -5 | grep .; then echo "The mod's own code threw an error"; exit 1; fi
-          OUT=versions/26.3-neoforge/run/.mixin.out/class
+          # NeoForge runs in the version's own folder, Fabric in one shared folder.
+          case "${{ matrix.target }}" in
+            *-fabric) OUT=run/.mixin.out/class ;;
+            *) OUT=versions/${{ matrix.target }}/run/.mixin.out/class ;;
+          esac
           need() { # class file, text that must be in it, what it means
-            test -f "$OUT/$1.class" || { echo "The game never loaded $1 with the mod's hooks"; exit 1; }
+            test -f "$OUT/$1.class" || { echo "The game never loaded $1 with the mod's hooks"; ls -R "$OUT" 2>/dev/null | head -30; exit 1; }
             javap -p "$OUT/$1.class" | grep -q "$2" || { echo "Missing from $1: $3"; javap -p "$OUT/$1.class" | head -40; exit 1; }
             echo "ok: $3"
           }
