@@ -125,6 +125,7 @@ repositories {
     maven("https://maven.bawnorton.com/releases") // MixinSquared
     maven("https://api.modrinth.com/maven") // Modrinth
     maven ("https://maven.maxhenkel.de/repository/public") // Simple Voice Chat API
+    maven("https://libraries.minecraft.net") // Mojang's own builds of some libraries (needed for 26.2)
 }
 
 dependencies {

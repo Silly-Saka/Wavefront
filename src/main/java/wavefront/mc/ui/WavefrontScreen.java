@@ -414,7 +414,12 @@ public class WavefrontScreen extends Screen {
             return;
         }
         Config.CONFIG.save();
-        this.minecraft.gui.setScreen(parent);
+        // Where the game keeps "show this screen" moved between 26.1 and 26.2.
+        //? if >=26.2 {
+        /*this.minecraft.gui.setScreen(parent);
+        *///?} else {
+        this.minecraft.setScreen(parent);
+        //?}
     }
 
     // ------------------------------------------------------------------ drawing
