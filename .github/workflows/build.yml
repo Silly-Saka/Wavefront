@@ -2,8 +2,6 @@ name: Build
 
 on:
   push:
-    # These branches are kept as copies of main, so building them again would only repeat it.
-    branches-ignore: [neoforge, versions, mc121, forge]
   pull_request:
   workflow_dispatch:
 
@@ -75,4 +73,28 @@ jobs:
         with:
           name: wavefront-${{ matrix.target }}
           path: versions/${{ matrix.target }}/build/libs/*.jar
+          if-no-files-found: error
+
+  all:
+    # Every jar above, gathered into one download called wavefront-all-versions.
+    name: All versions in one download
+    needs: jar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wavefront-*
+          merge-multiple: true
+          path: all
+
+      - name: Check every jar is there
+        run: |
+          rm -f all/*-sources.jar
+          ls -1 all
+          test "$(ls -1 all/*.jar | wc -l)" = "30"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wavefront-all-versions
+          path: all/*.jar
           if-no-files-found: error
