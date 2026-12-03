@@ -122,6 +122,11 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
         wavefront.mc.Subtitles.moving(this);
     }
 
+    /** Wavefront: for a short sound, how fast whoever made it was moving, in blocks per second. */
+    public void setMakerVelocity(Vec3 velocity) {
+        if (velocity != null) this.sourceVelocity = velocity;
+    }
+
     /** Wavefront: what the subtitle should know about this sound. */
     public void setSubtitleLook(float heard, boolean muffled) {
         this.subtitleHeard = heard;

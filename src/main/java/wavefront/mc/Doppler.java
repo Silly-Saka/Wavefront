@@ -74,6 +74,53 @@ public final class Doppler {
         }
     }
 
+    // ------------------------------------------------------------------ short sounds from things that move
+
+    /** How fast the thing that made a sound was moving, kept from when the sound is first seen until it is played. */
+    private static final java.util.Map<net.minecraft.client.resources.sounds.SoundInstance, Vec3> MAKERS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * A short sound such as a footstep does not move while it plays, but whoever made it may be
+     * running. This looks for the player or creature standing where the sound is and notes its
+     * speed, so the sound gets the right Doppler shift. Sounds that follow their source while
+     * they play (minecarts, elytra) report their own movement and are left alone, as are block,
+     * weather and music sounds. Call on the game thread.
+     */
+    public static void noteMaker(net.minecraft.world.level.Level level, net.minecraft.client.resources.sounds.SoundInstance sound, Vec3 at) {
+        try {
+            if (!Config.getInstance().doppler || sound instanceof net.minecraft.client.resources.sounds.TickableSoundInstance) return;
+            net.minecraft.sounds.SoundSource kind = sound.getSource();
+            if (kind != net.minecraft.sounds.SoundSource.PLAYERS && kind != net.minecraft.sounds.SoundSource.HOSTILE
+                    && kind != net.minecraft.sounds.SoundSource.NEUTRAL) return;
+            net.minecraft.world.phys.AABB near = new net.minecraft.world.phys.AABB(at.x - 0.3, at.y - 0.3, at.z - 0.3, at.x + 0.3, at.y + 0.3, at.z + 0.3);
+            net.minecraft.world.entity.Entity maker = null;
+            double nearest = Double.MAX_VALUE;
+            for (net.minecraft.world.entity.Entity e : level.getEntities((net.minecraft.world.entity.Entity) null, near)) {
+                double dx = e.getX() - at.x, dy = e.getY() - at.y, dz = e.getZ() - at.z;
+                double d = dx * dx + dy * dy + dz * dz;
+                if (d < nearest) {
+                    nearest = d;
+                    maker = e;
+                }
+            }
+            if (maker == null) return;
+            // Where it was a tick ago against where it is now. (The game's own speed figure is not kept up to date for other players.)
+            Vec3 speed = new Vec3(maker.getX() - maker.xo, maker.getY() - maker.yo, maker.getZ() - maker.zo).scale(TICKS_PER_SECOND);
+            double fast = speed.lengthSqr();
+            if (fast < 0.25 || fast > MAX_SPEED * MAX_SPEED) return; // standing about, or a teleport
+            MAKERS.put(sound, speed);
+        } catch (Throwable ignored) {
+            // without it the sound simply gets no shift from its maker's movement
+        }
+    }
+
+    /** The speed noted by {@link #noteMaker} for this sound, in blocks per second, or zero. */
+    public static Vec3 makerVelocity(net.minecraft.client.resources.sounds.SoundInstance sound) {
+        Vec3 speed = MAKERS.remove(sound);
+        return speed == null ? Vec3.ZERO : speed;
+    }
+
     public static void reset() {
         lastListener = null;
         vx = vy = vz = 0;

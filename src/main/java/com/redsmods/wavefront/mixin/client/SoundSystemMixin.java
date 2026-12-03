@@ -91,6 +91,9 @@ public abstract class SoundSystemMixin {
                     return;
                 }
 
+                // Wavefront: a footstep or a growl stays put, but whoever made it may be running.
+                wavefront.mc.Doppler.noteMaker(client.level, sound, soundPos);
+
                 // Get sound ID
                 String soundId = wavefront.mc.Platform.soundName(sound);
 

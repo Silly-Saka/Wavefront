@@ -502,6 +502,7 @@ public class RaycastingHelper {
         newSound.setBandGains(solved.gain, solved.gainLF, solved.gainHF, true);
         newSound.setBassSend(solved.bassSend, true);
         newSound.setSubtitleLook(wavefront.mc.Subtitles.heard(echoVolume, solved), wavefront.mc.Subtitles.muffled(solved));
+        newSound.setMakerVelocity(wavefront.mc.Doppler.makerVelocity(original));
         if (wavefront.mc.SoundDots.on()) wavefront.mc.SoundDots.emit(world, player, playerPos, sourcePos, originalSound.getSource().name(), echoVolume, solved, false);
         newSound.setDelaySeconds(solved.seconds); // 343 blocks per second in air, faster under water
         soundPermInstanceMap.put(original, newSound);

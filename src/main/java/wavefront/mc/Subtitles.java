@@ -42,9 +42,14 @@ public final class Subtitles {
     /**
      * A pitch word is added once movement shifts the pitch by this share (2.2 percent: a closing
      * speed of about 7.5 blocks a second, faster than sprinting), and dropped again below the
-     * second figure. Walking and running never trigger it.
+     * second figure. The listener's own walking and running never get there.
      */
     private static final double SHIFT_ON = 0.022, SHIFT_OFF = 0.014;
+    /**
+     * When it is the sound's maker that is moving, less is enough: 1.5 percent, which is someone
+     * sprinting more or less straight towards or away from the listener. Walking is still too slow.
+     */
+    private static final double MAKER_SHIFT_ON = 0.015, MAKER_SHIFT_OFF = 0.011;
     /** A playing sound's pitch has to stay changed for this many ticks before it is said. */
     private static final int STEADY_TICKS = 4;
     /** The same sound is not announced again sooner than this. */
@@ -220,10 +225,16 @@ public final class Subtitles {
             Vec3 sv = s.getSourceVelocity();
             if (sv.lengthSqr() > 120.0 * 120.0) sv = Vec3.ZERO; // a teleport, not movement
             // How fast the two are closing, in blocks a second. Positive: getting nearer, pitch up.
-            double closing = ((sv.x - lv[0]) * towards.x + (sv.y - lv[1]) * towards.y + (sv.z - lv[2]) * towards.z) / distance;
-            double shift = closing * cfg.dopplerStrength / Doppler.speedOfSound();
-            if (shift >= (was > 0 ? SHIFT_OFF : SHIFT_ON)) return 1;
-            if (shift <= -(was < 0 ? SHIFT_OFF : SHIFT_ON)) return -1;
+            double perBlock = cfg.dopplerStrength / Doppler.speedOfSound() / distance;
+            double makerPart = (sv.x * towards.x + sv.y * towards.y + sv.z * towards.z) * perBlock;
+            double shift = makerPart - (lv[0] * towards.x + lv[1] * towards.y + lv[2] * towards.z) * perBlock;
+            // Said when the pitch really is shifted that much, whoever is moving; or when it is
+            // shifted a little less and the sound's maker is the one doing the moving.
+            double any = was > 0 ? SHIFT_OFF : SHIFT_ON, maker = was > 0 ? MAKER_SHIFT_OFF : MAKER_SHIFT_ON;
+            if (shift >= any || (shift >= maker && makerPart >= maker)) return 1;
+            any = was < 0 ? SHIFT_OFF : SHIFT_ON;
+            maker = was < 0 ? MAKER_SHIFT_OFF : MAKER_SHIFT_ON;
+            if (shift <= -any || (shift <= -maker && makerPart <= -maker)) return -1;
             return 0;
         } catch (Throwable t) {
             return 0;
