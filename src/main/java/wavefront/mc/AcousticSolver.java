@@ -2,7 +2,6 @@ package wavefront.mc;
 
 import com.redsmods.wavefront.WavefrontMod;
 import com.redsmods.wavefront.config.Config;
-import dev.isxander.yacl3.platform.YACLPlatform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -138,7 +137,7 @@ public final class AcousticSolver {
         synchronized (AcousticSolver.class) {
             if (database != null || databaseFailed) return database;
             try {
-                Path override = YACLPlatform.getConfigDir().resolve(OVERRIDE_FILE);
+                Path override = Platform.configDir().resolve(OVERRIDE_FILE);
                 if (Files.isRegularFile(override)) {
                     try (Reader r = Files.newBufferedReader(override, StandardCharsets.UTF_8)) {
                         database = AcousticDatabase.load(r);

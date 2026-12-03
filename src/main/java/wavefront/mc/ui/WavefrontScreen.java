@@ -2,11 +2,11 @@ package wavefront.mc.ui;
 
 import com.redsmods.wavefront.config.Config;
 import com.redsmods.wavefront.config.QualityPreset;
-import dev.isxander.yacl3.config.v2.api.SerialEntry;
-import dev.isxander.yacl3.config.v2.api.autogen.AutoGen;
-import dev.isxander.yacl3.config.v2.api.autogen.DoubleSlider;
-import dev.isxander.yacl3.config.v2.api.autogen.FloatSlider;
-import dev.isxander.yacl3.config.v2.api.autogen.IntSlider;
+import com.redsmods.wavefront.config.Tags.AutoGen;
+import com.redsmods.wavefront.config.Tags.DoubleSlider;
+import com.redsmods.wavefront.config.Tags.FloatSlider;
+import com.redsmods.wavefront.config.Tags.IntSlider;
+import com.redsmods.wavefront.config.Tags.SerialEntry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;

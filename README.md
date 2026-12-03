@@ -8,7 +8,7 @@ The goal is to make Minecraft's audio behave a bit more like real sound.
 
 **Currently targeting Minecraft 26.3 on Fabric.**
 
-Wavefront is client-side only. It doesn't need to be installed on a server, and it requires [Fabric API](https://modrinth.com/mod/fabric-api) and [YetAnotherConfigLib](https://modrinth.com/mod/yacl). [Mod Menu](https://modrinth.com/mod/modmenu) is needed to open the settings screen.
+Wavefront is client-side only. It doesn't need to be installed on a server, and it requires [Fabric API](https://modrinth.com/mod/fabric-api). [Mod Menu](https://modrinth.com/mod/modmenu) is needed to open the settings screen. YetAnotherConfigLib is no longer needed.
 
 ## Features
 

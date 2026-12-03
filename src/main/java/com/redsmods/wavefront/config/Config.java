@@ -1,18 +1,9 @@
 package com.redsmods.wavefront.config;
 
 import com.redsmods.wavefront.ReverbHelpers.LegacyReverb;
-import dev.isxander.yacl3.api.Option;
-import dev.isxander.yacl3.api.controller.ControllerBuilder;
-import dev.isxander.yacl3.api.controller.StringControllerBuilder;
-import dev.isxander.yacl3.config.v2.api.ConfigClassHandler;
-import dev.isxander.yacl3.config.v2.api.ConfigField;
-import dev.isxander.yacl3.config.v2.api.SerialEntry;
-import dev.isxander.yacl3.config.v2.api.autogen.*;
-import dev.isxander.yacl3.config.v2.api.autogen.Boolean;
-import dev.isxander.yacl3.config.v2.api.serializer.GsonConfigSerializerBuilder;
-import dev.isxander.yacl3.platform.YACLPlatform;
-import net.minecraft.client.gui.screens.Screen;
-import org.jetbrains.annotations.Nullable;
+import com.redsmods.wavefront.config.Tags.*;
+import com.redsmods.wavefront.config.Tags.Boolean;
+import wavefront.config.SettingsFile;
 
 import java.io.Serial;
 import java.util.ArrayList;
@@ -20,18 +11,12 @@ import java.util.Arrays;
 import java.util.List;
 
 public class Config {
-    public static final ConfigClassHandler<Config> CONFIG = ConfigClassHandler.createBuilder(Config.class)
-            .id(YACLPlatform.rl("wavefront", "config"))
-            .serializer(config -> GsonConfigSerializerBuilder.create(config)
-                    .setPath(YACLPlatform.getConfigDir().resolve("Wavefront.json5"))
-                    .setJson5(true)
-                    .build())
-            .build();
-
-
-    public static Screen configScreen(@Nullable Screen parent) {
-        return CONFIG.generateGui().generateScreen(parent);
-    }
+    /**
+     * The saved settings and their file. The file has the name and layout it had when
+     * YetAnotherConfigLib wrote it, so settings from older versions of the mod carry over.
+     */
+    public static final SettingsFile<Config> CONFIG = new SettingsFile<>(Config.class, SerialEntry.class,
+            () -> wavefront.mc.Platform.configDir().resolve("Wavefront.json5"));
 
     // ------------------------------------------------------------------ presets
     //
@@ -696,20 +681,6 @@ public class Config {
     @SerialEntry public double bounceAbsorptionMultiplier = 0.9;
 
     // ===== Advanced tab =====
-    public static class StringValueFactory implements ListGroup.ValueFactory<String> {
-        @Override
-        public String provideNewValue() {
-            return ""; // Default value for new entries
-        }
-    }
-
-    public static class StringControllerFactory implements ListGroup.ControllerFactory<String> {
-        @Override
-        public ControllerBuilder<String> createController(ListGroup listGroup, ConfigField<List<String>> configField, OptionAccess optionAccess, Option<String> option) {
-            return StringControllerBuilder.create(option);
-        }
-    }
-
     // ===== Advanced: tools, lists and classic mode =====
     @AutoGen(category = "advanced", group = "tools")
     @EnumCycler
@@ -722,12 +693,10 @@ public class Config {
     @SerialEntry public boolean disableFXOnUI = false;
 
     @AutoGen(category = "advanced")
-    @ListGroup(valueFactory = StringValueFactory.class, controllerFactory = StringControllerFactory.class)
     @CustomDescription("yacl3.config.wavefront:config.soundBlacklist.description")
     @SerialEntry public List<String> soundBlacklist = new ArrayList<>();
 
     @AutoGen(category = "advanced")
-    @ListGroup(valueFactory = StringValueFactory.class, controllerFactory = StringControllerFactory.class)
     @CustomDescription("yacl3.config.wavefront:config.soundTickBlacklist.description")
     @SerialEntry public List<String> soundTickBlacklist = new ArrayList<>();
 

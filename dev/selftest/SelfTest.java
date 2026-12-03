@@ -493,6 +493,7 @@ public class SelfTest {
         structureChecks(db);
         extraChecks();
         voiceDopplerChecks();
+        settingsChecks();
 
         System.out.println();
         System.out.println(failures == 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED");
@@ -596,6 +597,88 @@ public class SelfTest {
         check("four blocks of sand in the way cost at least 15 dB, and more in the treble", pastSand != null && db(pastSand.energy[0]) < db(thud.energy[0]) - 15
                 && db(thud.energy[4]) - db(pastSand.energy[4]) > db(thud.energy[0]) - db(pastSand.energy[0]) + 10,
                 pastSand == null ? "" : String.format("(%.1f dB at 63 Hz, %.1f dB at 1 kHz)", db(pastSand.energy[0]) - db(thud.energy[0]), db(pastSand.energy[4]) - db(thud.energy[4])));
+    }
+
+    // ---------------- the settings file
+
+    @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+    @interface Saved {}
+
+    enum Level { LOW, MIDDLE, HIGH }
+
+    static class SampleSettings {
+        @Saved public boolean wavePhysics = false;
+        @Saved public float wallStrength = 1.0f;
+        @Saved public double bounce = 0.9;
+        @Saved public int rays = 100;
+        @Saved public Level qualityPreset = Level.MIDDLE;
+        @Saved public Level debug = Level.LOW;
+        @Saved public String note = "";
+        @Saved public List<String> soundBlacklist = new java.util.ArrayList<>();
+        public int notSaved = 7;
+        static int shared = 3;
+    }
+
+    static void settingsChecks() {
+        // The looser form older files are in: notes, names without quotes, single quotes, commas after the last entry.
+        String old = "// Wavefront settings\n{\n  wavePhysics: true, // on\n  \"wallStrength\": 0.75,\n  /* a block\n     note */\n"
+                + "  quality_preset: \"HIGH\",\n  rays: 500,\n  bounce: .5,\n  debug: MIDDLE,\n  note: 'it\\'s \\u0041 \"test\"',\n"
+                + "  soundBlacklist: ['minecraft:a', \"b\",],\n  unknownThing: {deep: [1, 2,],},\n  notSaved: 99,\n}\n";
+        SampleSettings read = new SampleSettings();
+        int set = wavefront.config.SettingsFile.apply(read, wavefront.config.SettingsFile.parse(old), Saved.class);
+        check("an older, looser settings file is read in full", set == 8 && read.wavePhysics && read.wallStrength == 0.75f && read.rays == 500 && read.bounce == 0.5,
+                "(" + set + " settings)");
+        check("a choice is read by name, with or without quotes", read.qualityPreset == Level.HIGH && read.debug == Level.MIDDLE, "");
+        check("a name is found whether written qualityPreset or quality_preset", read.qualityPreset == Level.HIGH, "");
+        check("text keeps its quotes and special characters", read.note.equals("it's A \"test\""), "(" + read.note + ")");
+        check("a list is read, ignoring the comma after its last entry", read.soundBlacklist.equals(List.of("minecraft:a", "b")), "");
+        check("names the mod does not know, and fields that are not settings, are left alone", read.notSaved == 7 && SampleSettings.shared == 3, "");
+
+        String written = wavefront.config.SettingsFile.write(read, Saved.class);
+        SampleSettings again = new SampleSettings();
+        wavefront.config.SettingsFile.apply(again, wavefront.config.SettingsFile.parse(written), Saved.class);
+        check("what is written reads back the same", again.wavePhysics == read.wavePhysics && again.wallStrength == read.wallStrength && again.bounce == read.bounce
+                && again.rays == read.rays && again.qualityPreset == read.qualityPreset && again.debug == read.debug && again.note.equals(read.note)
+                && again.soundBlacklist.equals(read.soundBlacklist), "");
+        check("the written file is plain enough for any reader", written.contains("\"wavePhysics\": true") && !written.contains("notSaved") && !written.contains("shared"), "");
+
+        SampleSettings careful = new SampleSettings();
+        int partly = wavefront.config.SettingsFile.apply(careful, wavefront.config.SettingsFile.parse("{rays: \"many\", qualityPreset: \"GONE\", wallStrength: 2.5, wavePhysics: null}"), Saved.class);
+        check("a value of the wrong kind leaves that one setting at its default", partly == 1 && careful.rays == 100 && careful.qualityPreset == Level.MIDDLE
+                && careful.wallStrength == 2.5f && !careful.wavePhysics, "(" + partly + " set)");
+
+        boolean refused = false;
+        try {
+            wavefront.config.SettingsFile.parse("{wavePhysics: true, rays");
+        } catch (IllegalArgumentException e) {
+            refused = true;
+        }
+        check("a file that breaks off half way is refused, not half read", refused, "");
+        boolean notAList = false;
+        try {
+            wavefront.config.SettingsFile.parse("[1, 2, 3]");
+        } catch (IllegalArgumentException e) {
+            notAList = true;
+        }
+        check("a file that is not names and values is refused", notAList, "");
+
+        try {
+            java.nio.file.Path folder = java.nio.file.Files.createTempDirectory("wavefront-settings");
+            java.nio.file.Path file = folder.resolve("config").resolve("Wavefront.json5");
+            wavefront.config.SettingsFile<SampleSettings> first = new wavefront.config.SettingsFile<>(SampleSettings.class, Saved.class, () -> file);
+            check("with no file yet, loading writes one with the defaults", first.load() && java.nio.file.Files.isRegularFile(file) && first.instance().rays == 100, "");
+            first.instance().rays = 321;
+            first.instance().soundBlacklist.add("minecraft:block.note_block.bass");
+            first.save();
+            wavefront.config.SettingsFile<SampleSettings> second = new wavefront.config.SettingsFile<>(SampleSettings.class, Saved.class, () -> file);
+            check("saved settings are there the next time", second.load() && second.instance().rays == 321 && second.instance().soundBlacklist.size() == 1, "");
+            java.nio.file.Files.writeString(file, "{ this is not a settings file");
+            wavefront.config.SettingsFile<SampleSettings> third = new wavefront.config.SettingsFile<>(SampleSettings.class, Saved.class, () -> file);
+            check("a damaged file is reported and the defaults are kept", !third.load() && third.instance().rays == 100, "");
+            check("and the damaged file is not overwritten by loading", java.nio.file.Files.readString(file).startsWith("{ this is not"), "");
+        } catch (java.io.IOException e) {
+            check("the settings file tests could use a temporary folder", false, e.toString());
+        }
     }
 
     static void voiceDopplerChecks() {

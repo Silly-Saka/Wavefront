@@ -136,7 +136,6 @@ dependencies {
     if (loader.isFabric) {
         implementation("net.fabricmc:fabric-loader:${deps.fabricLoaderVersion}")!!
         implementation("net.fabricmc.fabric-api:fabric-api:${deps.fabricApiVersion}+${mc.version}")
-        implementation("dev.isxander:yet-another-config-lib:${deps.yaclVersion}+${mc.version}-${loader.loader}")
         implementation("com.terraformersmc:modmenu:${deps.modmenuVersion}")
     } else if (loader.isNeoforge) {
         "neoForge"("net.neoforged:neoforge:${deps.neoforgeVersion}")
