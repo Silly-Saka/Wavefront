@@ -35,8 +35,9 @@ stonecutter {
 		// Minecraft 26 and newer: the game's code comes with readable names.
 		for (version in listOf("26.1", "26.2", "26.3")) {
 			if (wanted("$version-fabric")) vers("$version-fabric", version)
-			// NeoForge is built with its own tools, so it has its own build script.
+			// NeoForge and Forge are each built with their own tools, so each has its own build script.
 			if (wanted("$version-neoforge")) vers("$version-neoforge", version).buildscript = "build.neoforge.gradle.kts"
+			if (wanted("$version-forge")) vers("$version-forge", version).buildscript = "build.forge.gradle.kts"
 		}
 		// Minecraft 1.21: the game's code comes scrambled, and the Fabric build has to translate
 		// names back and forth, so it has its own build script too. Each jar covers a few versions
@@ -45,6 +46,7 @@ stonecutter {
 		for (version in listOf("1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11")) {
 			if (wanted("$version-fabric")) vers("$version-fabric", version).buildscript = "build.fabric-1.21.gradle.kts"
 			if (wanted("$version-neoforge")) vers("$version-neoforge", version).buildscript = "build.neoforge.gradle.kts"
+			if (wanted("$version-forge")) vers("$version-forge", version).buildscript = "build.forge.gradle.kts"
 		}
 
 		vcsVersion = "26.1-fabric"

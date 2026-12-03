@@ -27,7 +27,7 @@ jobs:
       fail-fast: false
       matrix:
         # One jar per Minecraft version and mod loader.
-        target: [26.3-fabric, 26.3-neoforge, 26.2-fabric, 26.2-neoforge, 26.1-fabric, 26.1-neoforge, 1.21.11-fabric, 1.21.11-neoforge, 1.21.10-fabric, 1.21.10-neoforge, 1.21.8-fabric, 1.21.8-neoforge, 1.21.5-fabric, 1.21.5-neoforge, 1.21.4-fabric, 1.21.4-neoforge, 1.21.3-fabric, 1.21.3-neoforge, 1.21.1-fabric, 1.21.1-neoforge]
+        target: [26.3-fabric, 26.3-neoforge, 26.2-fabric, 26.2-neoforge, 26.1-fabric, 26.1-neoforge, 1.21.11-fabric, 1.21.11-neoforge, 1.21.10-fabric, 1.21.10-neoforge, 1.21.8-fabric, 1.21.8-neoforge, 1.21.5-fabric, 1.21.5-neoforge, 1.21.4-fabric, 1.21.4-neoforge, 1.21.3-fabric, 1.21.3-neoforge, 1.21.1-fabric, 1.21.1-neoforge, 26.3-forge, 26.2-forge, 26.1-forge, 1.21.11-forge, 1.21.10-forge, 1.21.8-forge, 1.21.5-forge, 1.21.4-forge, 1.21.3-forge, 1.21.1-forge]
     steps:
       - uses: actions/checkout@v6
 
@@ -56,6 +56,10 @@ jobs:
             *-neoforge)
               test "$(unzip -l "$JAR" | grep -cE "META-INF/neoforge.mods.toml|wavefront.neoforge.mixins.json")" = "2"
               test "$(unzip -l "$JAR" | grep -c "fabric.mod.json")" = "0" ;;
+            *-forge)
+              test "$(unzip -l "$JAR" | grep -cE "META-INF/mods.toml|wavefront.neoforge.mixins.json")" = "2"
+              test "$(unzip -l "$JAR" | grep -cE "fabric.mod.json|neoforge.mods.toml")" = "0"
+              unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "MixinConfigs: wavefront.neoforge.mixins.json" ;;
           esac
 
       - uses: actions/upload-artifact@v6

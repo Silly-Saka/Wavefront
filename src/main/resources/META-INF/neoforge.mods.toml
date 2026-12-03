@@ -15,14 +15,14 @@ ${icon_key} = "assets/${id}/icon.png"
 [[mixins]]
 config = "wavefront.neoforge.mixins.json"
 
-[["dependencies.${id}"]]
+[[dependencies.${id}]]
 modId = "neoforge"
 type = "required"
 versionRange = "${neoforge_range}"
 ordering = "NONE"
 side = "CLIENT"
 
-[["dependencies.${id}"]]
+[[dependencies.${id}]]
 modId = "minecraft"
 type = "required"
 versionRange = "${mcdep}"
