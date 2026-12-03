@@ -6,15 +6,26 @@ Wavefront expands on Sound Physics Perfected's ray-traced audio system with more
 
 The goal is to make Minecraft's audio behave a bit more like real sound.
 
-**Available for Minecraft 26.1, 26.2, and 26.3, on Fabric and NeoForge.**
+**Available for Minecraft 1.21 through 26.3, on Fabric and NeoForge.**
 
-| Minecraft | Fabric | NeoForge |
-| --- | --- | --- |
-| 26.3 | Yes | Yes |
-| 26.2 | Yes | Yes |
-| 26.1 (including 26.1.1 and 26.1.2) | Yes | Yes |
+| Your Minecraft version | JAR to use | Fabric | NeoForge |
+| --- | --- | --- | --- |
+| 26.3 | `26.3` | Yes | Yes |
+| 26.2 | `26.2` | Yes | Yes |
+| 26.1, 26.1.1, 26.1.2 | `26.1` | Yes | Yes |
+| 1.21.11 | `1.21.11` | Yes | Yes |
+| 1.21.9, 1.21.10 | `1.21.10` | Yes | Yes |
+| 1.21.6, 1.21.7, 1.21.8 | `1.21.8` | Yes | Yes |
+| 1.21.5 | `1.21.5` | Yes | Yes |
+| 1.21.4 | `1.21.4` | Yes | Yes |
+| 1.21.2, 1.21.3 | `1.21.3` | Yes | Yes |
+| 1.21, 1.21.1 | `1.21.1` | Yes | Yes |
 
-Each Minecraft version has its own JAR, so pick the one that matches your game. Older versions (1.21.x) and Forge aren't supported yet.
+The JAR's file name ends with the version and the mod loader, for example `wavefront-0.1.0+1.21.1-fabric.jar`. Pick the one that matches your game.
+
+Sound dots and the two debug views need Minecraft 1.21.11 or newer. Older versions have no built-in way to draw them, so those settings are left out of the settings screen there. Everything else is the same on every version.
+
+Forge isn't supported.
 
 Wavefront is client-side only and doesn't need to be installed on a server.
 
@@ -35,7 +46,7 @@ YetAnotherConfigLib is no longer needed on either.
 - **Sound through blocks** — Footsteps, pistons, explosions, and other impacts can travel through connected solid blocks.
 - **Modded block support** — Unknown blocks are assigned approximate acoustic properties based on their tags, sounds, and textures.
 - **Simple Voice Chat support** — Voice audio uses the same occlusion and diffraction calculations, and voices can be Doppler-shifted when players move quickly.
-- **Sound dots** — An optional accessibility view that shows sounds as marks on the surfaces they reach. Different kinds of sound get different shapes and colours, and louder sounds leave more marks.
+- **Sound dots** — An optional accessibility view that shows sounds as marks on the surfaces they reach. Different kinds of sound get different shapes and colours, and louder sounds leave more marks. Needs Minecraft 1.21.11 or newer.
 
 Wavefront keeps Sound Physics Perfected's ray-traced reverb system while adding its own calculations for how sound travels through and around the world.
 
@@ -55,13 +66,15 @@ Wavefront is still experimental. Version 0.1.0 contains the initial implementati
 
 Some calculations are approximations, and performance hasn't been thoroughly tested yet. The Realism and Overkill presets may be expensive depending on the situation.
 
-Only the 26.3 Fabric version has actually been played. The other five (26.1 and 26.2 on Fabric, and all three NeoForge versions) have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and reads its language file. That test can't tell whether anything sounds right.
+Only the 26.3 Fabric version has actually been played. The other nineteen JARs have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and finds its settings text. That test can't tell whether anything sounds right, and it never opens the settings screen.
+
+Where one JAR covers several Minecraft versions, the test runs on the newest of them. So the `1.21.8` JAR is tested on 1.21.8, not on 1.21.6 or 1.21.7.
 
 Expect bugs, odd audio behaviour, and changes between versions.
 
 ## Building
 
-You'll need JDK 25 and an internet connection for Gradle to download the required dependencies.
+You'll need an internet connection for Gradle to download the required dependencies, and a JDK: JDK 25 for the Minecraft 26 versions, and both JDK 21 and JDK 25 for the Minecraft 1.21 versions (Gradle itself runs on 25, the 1.21 code is compiled with 21).
 
 Clone the repository:
 
@@ -77,7 +90,13 @@ Build one version by naming the Minecraft version and the mod loader:
 ./gradlew :26.3-neoforge:build
 ```
 
-The same works for `26.2-fabric`, `26.2-neoforge`, `26.1-fabric`, and `26.1-neoforge`.
+The same works for every row in the table above, such as `1.21.1-fabric` or `1.21.11-neoforge`.
+
+Gradle sets up every Minecraft version before it builds one, which takes a while the first time. To set up only the one you're building, add `-Pwavefront.only=` with the same name:
+
+```bash
+./gradlew :1.21.1-fabric:build -Pwavefront.only=1.21.1-fabric
+```
 
 The compiled JAR should appear in that version's folder, for example:
 
@@ -86,7 +105,7 @@ versions/26.3-fabric/build/libs/
 versions/26.3-neoforge/build/libs/
 ```
 
-You can also download builds from the GitHub Actions artifacts when a build has completed successfully. There is one artifact per version, named like `wavefront-26.3-fabric` or `wavefront-26.1-neoforge`.
+You can also download builds from the GitHub Actions artifacts when a build has completed successfully. There is one artifact per version, named like `wavefront-26.3-fabric` or `wavefront-1.21.1-neoforge`.
 
 All development happens on the `main` branch, and every version is built from the same source.
 
@@ -96,7 +115,7 @@ The acoustics code is mostly separated from Minecraft, so some calculations can 
 
 The repository includes self-tests for material values, diffraction, sound propagation, bass simulation, and sound through blocks.
 
-GitHub also launches the game once for every version and mod loader after each change, to catch anything that stops the mod from loading.
+GitHub also launches the game once for every version and mod loader after each change, to catch anything that stops the mod from loading. The Fabric JARs for Minecraft 1.21 are launched the way a player would have them: the real game with the finished JAR in its mods folder.
 
 Research notes and acoustic material data are available in `docs/research/`.
 

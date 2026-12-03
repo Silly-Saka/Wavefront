@@ -66,7 +66,7 @@ public final class Platform {
      * settings screen would show code names instead of words, so this is worth knowing early.
      */
     public static void reportStartUp() {
-        boolean text = net.minecraft.client.resources.language.I18n.exists("wavefront.screen.title");
+        boolean text = net.minecraft.locale.Language.getInstance().has("wavefront.screen.title");
         com.redsmods.wavefront.WavefrontMod.DEBUG_LOGGER.info("Wavefront: sound hooks ready; settings text {}", text ? "loaded" : "NOT FOUND");
     }
 
