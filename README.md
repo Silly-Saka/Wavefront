@@ -6,33 +6,32 @@ Wavefront expands on Sound Physics Perfected's ray-traced audio system with more
 
 The goal is to make Minecraft's audio behave a bit more like real sound.
 
-**Available for Minecraft 1.21 through 26.3, on Fabric and NeoForge.**
+**Available for Minecraft 1.21 through 26.3, on Fabric, NeoForge, and Forge.**
 
-| Your Minecraft version | JAR to use | Fabric | NeoForge |
-| --- | --- | --- | --- |
-| 26.3 | `26.3` | Yes | Yes |
-| 26.2 | `26.2` | Yes | Yes |
-| 26.1, 26.1.1, 26.1.2 | `26.1` | Yes | Yes |
-| 1.21.11 | `1.21.11` | Yes | Yes |
-| 1.21.9, 1.21.10 | `1.21.10` | Yes | Yes |
-| 1.21.6, 1.21.7, 1.21.8 | `1.21.8` | Yes | Yes |
-| 1.21.5 | `1.21.5` | Yes | Yes |
-| 1.21.4 | `1.21.4` | Yes | Yes |
-| 1.21.2, 1.21.3 | `1.21.3` | Yes | Yes |
-| 1.21, 1.21.1 | `1.21.1` | Yes | Yes |
+| Your Minecraft version | JAR to use | Fabric | NeoForge | Forge |
+| --- | --- | --- | --- | --- |
+| 26.3 | `26.3` | Yes | Yes | Yes |
+| 26.2 | `26.2` | Yes | Yes | Yes |
+| 26.1, 26.1.1, 26.1.2 | `26.1` | Yes | Yes | Yes |
+| 1.21.11 | `1.21.11` | Yes | Yes | Yes |
+| 1.21.9, 1.21.10 | `1.21.10` | Yes | Yes | Yes |
+| 1.21.6, 1.21.7, 1.21.8 | `1.21.8` | Yes | Yes | Yes |
+| 1.21.5 | `1.21.5` | Yes | Yes | Yes |
+| 1.21.4 | `1.21.4` | Yes | Yes | Yes |
+| 1.21.2, 1.21.3 | `1.21.3` | Yes | Yes | 1.21.3 only |
+| 1.21, 1.21.1 | `1.21.1` | Yes | Yes | 1.21.1 only |
 
 The JAR's file name ends with the version and the mod loader, for example `wavefront-0.1.0+1.21.1-fabric.jar`. Pick the one that matches your game.
 
 Sound dots and the two debug views need Minecraft 1.21.11 or newer. Older versions have no built-in way to draw them, so those settings are left out of the settings screen there. Everything else is the same on every version.
 
-Forge isn't supported.
-
 Wavefront is client-side only and doesn't need to be installed on a server.
 
 - **Fabric:** requires [Fabric API](https://modrinth.com/mod/fabric-api). [Mod Menu](https://modrinth.com/mod/modmenu) is needed to open the settings screen.
 - **NeoForge:** no other mods required. The settings open from the Config button in NeoForge's mod list.
+- **Forge:** no other mods required. The settings open from the Config button in Forge's mod list.
 
-YetAnotherConfigLib is no longer needed on either.
+YetAnotherConfigLib is no longer needed on any of them.
 
 ## Features
 
@@ -52,7 +51,7 @@ Wavefront keeps Sound Physics Perfected's ray-traced reverb system while adding 
 
 ## Configuration
 
-Settings are available through Mod Menu on Fabric, and through the mod list on NeoForge.
+Settings are available through Mod Menu on Fabric, and through the mod list on NeoForge and Forge.
 
 There are four quality presets: Performance, Balanced, Realism, and Overkill. Individual settings can also be changed manually, which switches to a Custom preset.
 
@@ -66,7 +65,7 @@ Wavefront is still experimental. Version 0.1.0 contains the initial implementati
 
 Some calculations are approximations, and performance hasn't been thoroughly tested yet. The Realism and Overkill presets may be expensive depending on the situation.
 
-Only the 26.3 Fabric version has actually been played. The other nineteen JARs have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and finds its settings text. That test can't tell whether anything sounds right, and it never opens the settings screen.
+Only the 26.3 Fabric version has actually been played. The other twenty-nine JARs have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and finds its settings text. That test can't tell whether anything sounds right, and it never opens the settings screen.
 
 Where one JAR covers several Minecraft versions, the test runs on the newest of them. So the `1.21.8` JAR is tested on 1.21.8, not on 1.21.6 or 1.21.7.
 
@@ -90,7 +89,7 @@ Build one version by naming the Minecraft version and the mod loader:
 ./gradlew :26.3-neoforge:build
 ```
 
-The same works for every row in the table above, such as `1.21.1-fabric` or `1.21.11-neoforge`.
+The same works for every row in the table above, such as `1.21.1-fabric`, `1.21.11-neoforge`, or `26.3-forge`.
 
 Gradle sets up every Minecraft version before it builds one, which takes a while the first time. To set up only the one you're building, add `-Pwavefront.only=` with the same name:
 
