@@ -49,7 +49,8 @@ jobs:
             1.21*-fabric) RUN=prodClient; PREPARE=remapJar ;;
             *) RUN=runClient; PREPARE=compileJava ;;
           esac
-          ./gradlew :${{ matrix.target }}:$PREPARE -q $ONLY
+          # A download now and then times out when thirty of these run at once, hence the second try.
+          ./gradlew :${{ matrix.target }}:$PREPARE -q $ONLY || { echo "First try failed; trying once more in half a minute"; sleep 30; ./gradlew :${{ matrix.target }}:$PREPARE -q $ONLY; }
           export LIBGL_ALWAYS_SOFTWARE=1
           # No sound card either: this tells the audio library to play into nothing, so the
           # game's sound engine still starts and the mod's audio set-up runs for real.

@@ -46,7 +46,12 @@ jobs:
       - name: Build the jar
         run: |
           chmod +x gradlew
-          ./gradlew :${{ matrix.target }}:build -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 --stacktrace
+          build() {
+            ./gradlew :${{ matrix.target }}:build -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 --stacktrace
+          }
+          # Thirty of these run at once and each downloads its tools, so now and then a download
+          # times out. One more try a little later gets past that.
+          build || { echo "First try failed; trying once more in half a minute"; sleep 30; build; }
 
       - name: Check the jar has what it needs
         run: |
