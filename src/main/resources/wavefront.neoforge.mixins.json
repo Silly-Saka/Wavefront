@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "com.redsmods.wavefront.mixin.client",
+	"compatibilityLevel": "JAVA_17",
+	"client": [
+		"ChannelPlayMixin",
+		"ShadowInstanceToChannelMixin",
+		"SoundSystemMixin",
+		"SourceAccessor",
+		"SourceManagerAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

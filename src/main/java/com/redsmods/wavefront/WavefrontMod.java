@@ -9,25 +9,15 @@ import dev.kikugie.fletching_table.annotation.fabric.Entrypoint;
 import net.fabricmc.api.ModInitializer;
 //?}
 //? if neoforge {
-//import net.neoforged.api.distmarker.Dist;
-//import net.neoforged.fml.ModLoadingContext;
-//import net.neoforged.fml.common.Mod;
-//import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-//?}
-
-//? if forge {
-/*import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.ConfigScreenHandler;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.fml.common.Mod;
+/*import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 *///?}
 
-
+// The mod's starting point. Fabric and NeoForge each have their own way of calling it.
 //? if neoforge {
-//@Mod(value = "@MODID@", dist = Dist.CLIENT)
-//?} else if forge {
-/*@Mod(value = "@MODID@")
+/*@Mod(value = "wavefront", dist = Dist.CLIENT)
 *///?} else {
 @Entrypoint
 //?}
@@ -44,17 +34,11 @@ public class WavefrontMod /*? if fabric {*/ implements ModInitializer /*?}*/ {
     //?}
 
     //? if neoforge {
-//    public WavefrontMod() {
-//        Config.CONFIG.load();
-//        ModLoadingContext.get().registerExtensionPoint(IConfigScreenFactory.class, () -> (client, parent) -> Config.configScreen(parent));
-//    }
-	//?}
-    //? if forge {
-    /*public WavefrontMod() {
+    /*public WavefrontMod(ModContainer container) {
         Config.CONFIG.load();
-        ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class, () -> new ConfigScreenHandler.ConfigScreenFactory(
-                (mc, parent) -> Config.CONFIG.generateGui().generateScreen(parent)
-        ));
+        Config.refreshEffective();
+        // NeoForge has no Mod Menu: this puts a Config button on the mod in its own mod list.
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new wavefront.mc.ui.WavefrontScreen(parent));
     }
     *///?}
 }

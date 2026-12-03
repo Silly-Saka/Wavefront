@@ -40,3 +40,19 @@ jobs:
           name: wavefront-jar
           path: versions/26.3-fabric/build/libs/*.jar
           if-no-files-found: error
+
+      - name: Build the 26.3 NeoForge jar
+        run: ./gradlew :26.3-neoforge:build --stacktrace
+
+      - name: Check the NeoForge jar has what it needs
+        run: |
+          JAR=$(ls versions/26.3-neoforge/build/libs/*.jar | grep -v sources | head -1)
+          unzip -l "$JAR" | grep -E "LICENSE-Wavefront.txt|LICENSE-Sound-Physics-Perfected.txt|META-INF/neoforge.mods.toml|wavefront.neoforge.mixins.json|WavefrontMod.class"
+          test "$(unzip -l "$JAR" | grep -cE "LICENSE-Wavefront.txt|LICENSE-Sound-Physics-Perfected.txt|META-INF/neoforge.mods.toml|wavefront.neoforge.mixins.json|WavefrontMod.class")" = "5"
+          test "$(unzip -l "$JAR" | grep -cE "fabric.mod.json")" = "0"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wavefront-neoforge-jar
+          path: versions/26.3-neoforge/build/libs/*.jar
+          if-no-files-found: error

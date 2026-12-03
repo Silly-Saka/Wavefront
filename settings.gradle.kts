@@ -29,6 +29,8 @@ stonecutter {
 
 		mc("26.1", listOf("fabric"))
 		mc("26.3", listOf("fabric"))
+		// NeoForge is built with its own tools, so it has its own build script.
+		vers("26.3-neoforge", "26.3").buildscript = "build.neoforge.gradle.kts"
 
 		vcsVersion = "26.1-fabric"
 	}
