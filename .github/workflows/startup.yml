@@ -65,9 +65,11 @@ jobs:
             launch
           fi
           echo "==== lines about the mod, sound and errors"
-          grep -n -iE "wavefront|sound|openal|crash|exception|error|graphics backend|languages|Stopping" client.log | grep -v "^[0-9]*:/\\*\|ALSA lib\|libflite\|Narrator\|text2speech\|^[0-9]*:\s*at " | cut -c1-240 | head -80
+          grep -n -iE "wavefront|sound|openal|crash|exception|error|graphics backend|languages|Stopping" client.log | grep -v "^[0-9]*:/\\*\|ALSA lib\|libflite\|Narrator\|text2speech\|^[0-9]*:\s*at \|missing asset" | cut -c1-240 | head -80
+          echo "==== what the build tool said went wrong, if anything"
+          grep -n -A14 "What went wrong" client.log | cut -c1-300 | head -40 || true
           echo "==== last lines"
-          tail -n 25 client.log | cut -c1-240
+          grep -v "^\s*at \|^\s*\.\.\. [0-9]* more\|missing asset" client.log | tail -n 40 | cut -c1-300
 
       - name: Check the game got going and the hooks went in
         run: |
