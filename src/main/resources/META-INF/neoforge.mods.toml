@@ -10,7 +10,7 @@ displayName = "${name}"
 authors = "Silly-Saka"
 credits = "Built on Sound Physics Perfected by RedLife, with contributions from Souldbminer and Tellinq"
 description = "${description}"
-logoFile = "assets/${id}/icon.png"
+iconFile = "assets/${id}/icon.png"
 
 [[mixins]]
 config = "wavefront.neoforge.mixins.json"

@@ -90,4 +90,23 @@ tasks.processResources {
 
     // Files that only the Fabric and Forge builds use.
     exclude("fabric.mod.json", "META-INF/mods.toml", "wavefront.mixins.json")
+
+    // The language file is written with its names grouped inside one another, which is easier
+    // to keep in order. The game only reads a flat list, so the groups are joined with dots here.
+    // (The Fabric build has a plugin that does this.)
+    val out = destinationDir
+    doLast {
+        fileTree(out) { include("assets/*/lang/*.json") }.forEach { file ->
+            val flat = LinkedHashMap<String, Any?>()
+            fun walk(prefix: String, node: Any?) {
+                if (node is Map<*, *>) {
+                    node.forEach { (key, value) -> walk(if (prefix.isEmpty()) key.toString() else "$prefix.$key", value) }
+                } else {
+                    flat[prefix] = node
+                }
+            }
+            walk("", groovy.json.JsonSlurper().parse(file, "UTF-8"))
+            file.writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(flat)), Charsets.UTF_8)
+        }
+    }
 }
