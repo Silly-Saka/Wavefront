@@ -6,7 +6,7 @@ name: Start-up test
 on:
   workflow_dispatch:
   push:
-    branches: [neoforge]
+    branches: [main]
 
 jobs:
   neoforge:

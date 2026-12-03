@@ -19,6 +19,7 @@ First version, forked from Sound Physics Perfected 1.17.7 (26.x branch).
 - Water and lava: faster travel, a loss at each surface crossing, duller and less directional hearing when submerged, and Doppler scaled to the listener's medium.
 - Sound through blocks: steps, pistons, doors, block breaking and explosions are heard as thuds through floors and walls. Settings: Sound Through Blocks, Thud Strength, Thud Range.
 - Blocks from other mods count as partly open when a fifth or more of their texture is see-through (Guess Openness From Textures).
+- NeoForge 26.3 build, made from the same source as the Fabric one. An automated test launches it on GitHub and checks that the mod loads, its five hooks go into the sound engine, the sound engine starts and the language file reads. It has not been played.
 - YetAnotherConfigLib is no longer needed. Wavefront reads and writes its own settings file, the same `Wavefront.json5` as before, so existing settings carry over.
 - Voice Doppler: other players' voices shift in pitch as you and they move, with a guard that eases the shift off before a live voice can run dry. On for Realism and Overkill.
 - Sound Dots: sounds leave marks on the surfaces they reach, for playing without hearing. Shape and colour show the kind of sound, the number shows how loud it is to you. Works on servers; nothing is drawn through walls. The idea is from Vercidium's ray-traced audio work.

@@ -6,9 +6,14 @@ Wavefront expands on Sound Physics Perfected's ray-traced audio system with more
 
 The goal is to make Minecraft's audio behave a bit more like real sound.
 
-**Currently targeting Minecraft 26.3 on Fabric.**
+**Currently targeting Minecraft 26.3 on Fabric and NeoForge.**
 
-Wavefront is client-side only. It doesn't need to be installed on a server, and it requires [Fabric API](https://modrinth.com/mod/fabric-api). [Mod Menu](https://modrinth.com/mod/modmenu) is needed to open the settings screen. YetAnotherConfigLib is no longer needed.
+Wavefront is client-side only and doesn't need to be installed on a server.
+
+- **Fabric:** requires [Fabric API](https://modrinth.com/mod/fabric-api). [Mod Menu](https://modrinth.com/mod/modmenu) is needed to open the settings screen.
+- **NeoForge:** no other mods required. The settings open from the Config button in NeoForge's mod list.
+
+YetAnotherConfigLib is no longer needed on either.
 
 ## Features
 
@@ -28,7 +33,7 @@ Wavefront keeps Sound Physics Perfected's ray-traced reverb system while adding 
 
 ## Configuration
 
-Settings are available through Mod Menu.
+Settings are available through Mod Menu on Fabric, and through the mod list on NeoForge.
 
 There are four quality presets: Performance, Balanced, Realism, and Overkill. Individual settings can also be changed manually, which switches to a Custom preset.
 
@@ -41,6 +46,8 @@ There are also debug options for displaying sound paths and the calculated bass 
 Wavefront is still experimental. Version 0.1.0 contains the initial implementation, but quite a few things still need proper in-game testing.
 
 Some calculations are approximations, and performance hasn't been thoroughly tested yet. The Realism and Overkill presets may be expensive depending on the situation.
+
+The NeoForge version has only been checked by an automated test that launches the game and confirms the mod loads and hooks into the sound engine. Nobody has played with it yet.
 
 Expect bugs, odd audio behaviour, and changes between versions.
 
@@ -61,10 +68,17 @@ Build the Fabric version:
 ./gradlew :26.3-fabric:build
 ```
 
+Build the NeoForge version:
+
+```bash
+./gradlew :26.3-neoforge:build
+```
+
 The compiled JAR should appear in:
 
 ```text
 versions/26.3-fabric/build/libs/
+versions/26.3-neoforge/build/libs/
 ```
 
 You can also download builds from the GitHub Actions artifacts when a build has completed successfully.
