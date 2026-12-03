@@ -23,15 +23,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
 
       - name: Install a virtual screen
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri
+        # No graphics card here, so drawing is done in software: Mesa for OpenGL, lavapipe for Vulkan.
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 vulkan-tools
 
       - name: Launch the NeoForge client for a few minutes
         run: |
           chmod +x gradlew
           ./gradlew :26.3-neoforge:compileJava -q
-          (xvfb-run -a -s "-screen 0 1280x720x24" timeout 480 ./gradlew :26.3-neoforge:runClient --stacktrace > client.log 2>&1 || true)
+          export LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" vulkaninfo --summary 2>&1 | grep -iE "deviceName|apiVersion|driverName" | head -6 || true
+          (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 420 ./gradlew :26.3-neoforge:runClient --stacktrace > client.log 2>&1 || true)
           echo "==== lines about the mod, hooks, sound and errors"
-          grep -n -iE "wavefront|mixin|sound|openal|crash|exception|error|glfw|opengl|Backend library|Narrator|Stopping" client.log | cut -c1-300 | head -150
+          grep -n -iE "wavefront|sound|openal|crash|exception|error|glfw|opengl|vulkan|backend|Narrator|Stopping" client.log | grep -v "^[0-9]*:/\*" | cut -c1-240 | head -90
           echo "==== last lines"
           tail -n 40 client.log | cut -c1-300
 
