@@ -25,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li>a subtitle appears when the sound reaches the listener, not when it is made;</li>
  * <li>a quieter sound is greyer, the way the game greys a subtitle that is about to go;</li>
  * <li>one word in brackets is added when walls clearly dulled the sound ("muffled") or movement
- *     clearly shifted its pitch ("higher", "lower");</li>
+ *     clearly shifted its pitch ("higher-pitched", "lower-pitched": said that way so nobody
+ *     reads them as louder and quieter);</li>
  * <li>echoes get no lines of their own;</li>
  * <li>with Sound Dots on, a line takes the colour of that sound's dots.</li>
  * </ul>
