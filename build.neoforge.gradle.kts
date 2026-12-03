@@ -55,18 +55,21 @@ tasks.jar {
     from(rootProject.file("LICENSE-Sound-Physics-Perfected.txt"))
 }
 
+// The values filled into the mod's description file and language file.
+val resourceValues = mapOf(
+    "id" to modId,
+    "name" to project.property("mod.name").toString(),
+    "version" to modVersion,
+    "mcdep" to project.property("mod.mc_dep").toString(),
+    "description" to project.property("mod.description").toString(),
+    "source" to project.property("mod.source").toString(),
+    "issues" to project.property("mod.issues").toString(),
+    "license" to project.property("mod.license").toString(),
+    "forge_version" to neoforgeVersion,
+)
+
 tasks.processResources {
-    val props = mapOf(
-        "id" to modId,
-        "name" to property("mod.name").toString(),
-        "version" to modVersion,
-        "mcdep" to property("mod.mc_dep").toString(),
-        "description" to property("mod.description").toString(),
-        "source" to property("mod.source").toString(),
-        "issues" to property("mod.issues").toString(),
-        "license" to property("mod.license").toString(),
-        "forge_version" to neoforgeVersion,
-    )
+    val props = resourceValues
     inputs.properties(props)
 
     filesMatching("**/lang/en_us.json") {
