@@ -29,6 +29,16 @@ neoForge {
             sourceSet(sourceSets["main"])
         }
     }
+
+    // Used by the start-up test on GitHub: launches the game with the mod in it.
+    runs {
+        register("client") {
+            client()
+            gameDirectory = project.file("run")
+            // Writes out every class the mod's hooks changed, so the test can check they went in.
+            jvmArgument("-Dmixin.debug.export=true")
+        }
+    }
 }
 
 repositories {

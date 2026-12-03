@@ -1,0 +1,51 @@
+name: Start-up test
+
+# Launches the game with the mod on a machine with no screen and no sound card, far enough to
+# see that the mod's hooks into the sound engine go in without an error. It cannot tell whether
+# anything sounds right.
+on:
+  workflow_dispatch:
+  push:
+    branches: [neoforge]
+
+jobs:
+  neoforge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Install a virtual screen
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri
+
+      - name: Launch the NeoForge client for a few minutes
+        run: |
+          chmod +x gradlew
+          ./gradlew :26.3-neoforge:compileJava -q
+          (xvfb-run -a -s "-screen 0 1280x720x24" timeout 480 ./gradlew :26.3-neoforge:runClient --stacktrace > client.log 2>&1 || true)
+          echo "==== lines about the mod, hooks, sound and errors"
+          grep -n -iE "wavefront|mixin|sound|openal|crash|exception|error|glfw|opengl|Backend library|Narrator|Stopping" client.log | cut -c1-300 | head -150
+          echo "==== last lines"
+          tail -n 40 client.log | cut -c1-300
+
+      - name: Check the hooks went in
+        run: |
+          if grep -iE "Mixin apply.*failed|InjectionError|InvalidInjectionException|MixinApplyError|Critical injection failure|MixinTransformerError" client.log; then
+            echo "A hook failed to go in"; exit 1
+          fi
+          OUT=versions/26.3-neoforge/run/.mixin.out/class
+          ls -R "$OUT" 2>/dev/null | head -40
+          for c in net/minecraft/client/sounds/SoundEngine com/mojang/blaze3d/audio/Channel; do
+            test -f "$OUT/$c.class" || { echo "The game never got as far as loading $c with the mod's hooks"; exit 1; }
+            echo "== $c"
+            javap -p "$OUT/$c.class" | grep -iE "handler\\$|redirect\\$|wavefront|md[0-9a-f]{6}" | cut -c1-200 | head -30
+          done
+          javap -p "$OUT/net/minecraft/client/sounds/SoundEngine.class" | grep -q "onStopAll" || { echo "SoundEngine was loaded without the mod's hooks"; exit 1; }
+          echo "The mod's hooks went into the sound engine"
