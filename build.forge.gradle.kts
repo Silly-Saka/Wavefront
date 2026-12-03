@@ -3,7 +3,7 @@
 // them use the same source files, and Stonecutter switches the few loader-specific lines on and off.
 plugins {
     id("java")
-    id("net.minecraftforge.gradle") version "[7.0.23,8.0)"
+    id("net.minecraftforge.gradle") version "7.0.41"
     id("io.freefair.lombok") version "8.14"
     alias(libs.plugins.publishing)
 }
