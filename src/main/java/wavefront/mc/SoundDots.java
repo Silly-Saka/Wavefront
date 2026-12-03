@@ -177,7 +177,7 @@ public final class SoundDots {
     }
 
     // The game already sorts every sound into a category (the volume sliders in Options, Music & Sounds).
-    private static int colour(String category) {
+    static int colour(String category) {
         switch (category) {
             case "HOSTILE": return 0xFF4030;  // red
             case "PLAYERS": return 0xFFFFFF;  // white

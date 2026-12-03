@@ -51,7 +51,7 @@ jobs:
           }
           # Thirty of these run at once and each downloads its tools, so now and then a download
           # times out. One more try a little later gets past that.
-          build || { echo "First try failed; trying once more in half a minute"; sleep 30; build; }
+          build || { echo "First try failed; trying again in a minute"; sleep 60; build; } || { echo "Second try failed; last try in three minutes"; sleep 180; build; }
 
       - name: Check the jar has what it needs
         run: |

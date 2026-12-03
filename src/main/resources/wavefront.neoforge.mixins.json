@@ -7,7 +7,8 @@
 		"ShadowInstanceToChannelMixin",
 		"SoundSystemMixin",
 		"SourceAccessor",
-		"SourceManagerAccessor"
+		"SourceManagerAccessor",
+		"SubtitleOverlayMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

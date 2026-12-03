@@ -28,7 +28,7 @@ public class Config {
     /** Options that are the player's own and never change with the Quality preset. */
     private static final java.util.Set<String> PERSONAL = java.util.Set.of("qualityPreset", "debug", "reverbTuning",
             "soundBlacklist", "soundTickBlacklist", "volumeMultiplier", "disableFXOnUI", "voicechatReverbSelf",
-            "showSoundPaths", "showBassField", "soundDots", "soundDotAmount");
+            "showSoundPaths", "showBassField", "soundDots", "soundDotAmount", "physicsSubtitles");
 
     private static volatile Config effective;
 
@@ -339,6 +339,12 @@ public class Config {
     @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
     @CustomDescription("yacl3.config.wavefront:config.autoOpenness.description")
     @SerialEntry public boolean autoOpenness = true;
+
+    // ===== Subtitles =====
+    @AutoGen(category = "quick", group = "main")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.physicsSubtitles.description")
+    @SerialEntry public boolean physicsSubtitles = true;
 
     // ===== Seeing sound =====
     @AutoGen(category = "quick", group = "main")

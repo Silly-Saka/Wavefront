@@ -127,7 +127,7 @@ public class WavefrontScreen extends Screen {
                 List.of("voicechatMuffleVolume", "voicechatReverb", "voicechatReverbSelf", "voicechatDoppler"), List.of()));
 
         // General: whatever belongs to no single topic, plus anything not placed above.
-        List<String> general = new ArrayList<>(List.of("tickRate", "procRange", "maxSounds", "volumeMultiplier", "disableFXOnUI"));
+        List<String> general = new ArrayList<>(List.of("physicsSubtitles", "tickRate", "procRange", "maxSounds", "volumeMultiplier", "disableFXOnUI"));
         List<String> tools = wavefront.mc.Draw.AVAILABLE
                 ? List.of("debug", "showSoundPaths", "showBassField", "soundBlacklist", "soundTickBlacklist")
                 : List.of("debug", "soundBlacklist", "soundTickBlacklist");

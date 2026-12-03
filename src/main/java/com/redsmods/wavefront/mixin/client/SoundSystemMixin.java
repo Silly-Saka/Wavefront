@@ -143,6 +143,7 @@ public abstract class SoundSystemMixin {
         wavefront.mc.TextureOpenness.tick();
         wavefront.mc.Visualiser.tick(client.level, client.player.getEyePosition());
         wavefront.mc.SoundDots.tick(client.player.getEyePosition());
+        wavefront.mc.Subtitles.tick();
         RaycastingHelper.castBouncingRaysAndDetectSFX(client.level, client.player);
         RaycastingHelper.playQueuedObjects();
 
@@ -210,6 +211,7 @@ public abstract class SoundSystemMixin {
         soundQueue.clear();
         RaycastingHelper.forgetReadySounds(); // sounds worked out for a world being left must not play in the next
         wavefront.mc.BassLayer.clear();
+        wavefront.mc.Subtitles.clear();
     }
 
     /**

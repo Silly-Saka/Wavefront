@@ -52,7 +52,10 @@ jobs:
             *) RUN=runClient; PREPARE=compileJava ;;
           esac
           # A download now and then times out when thirty of these run at once, hence the second try.
-          ./gradlew :${{ matrix.target }}:$PREPARE -q $ONLY || { echo "First try failed; trying once more in half a minute"; sleep 30; ./gradlew :${{ matrix.target }}:$PREPARE -q $ONLY; }
+          prepare() {
+            ./gradlew :${{ matrix.target }}:$PREPARE -q $ONLY
+          }
+          prepare || { echo "First try failed; trying again in a minute"; sleep 60; prepare; } || { echo "Second try failed; last try in three minutes"; sleep 180; prepare; }
           export LIBGL_ALWAYS_SOFTWARE=1
           # No sound card either: this tells the audio library to play into nothing, so the
           # game's sound engine still starts and the mod's audio set-up runs for real.
@@ -88,7 +91,7 @@ jobs:
           # in the real game Minecraft's classes have scrambled names.)
           mkdir -p seen
           for OUT in run/.mixin.out versions/${{ matrix.target }}/run/.mixin.out; do
-            if [ -d "$OUT" ]; then find "$OUT" -name "*.class" -print0 | xargs -0 -r javap -p >> seen/all.txt 2>/dev/null || true; fi
+            if [ -d "$OUT" ]; then find "$OUT" -name "*.class" -print0 | xargs -0 -r javap -p -c >> seen/all.txt 2>/dev/null || true; fi
           done
           test -s seen/all.txt || { echo "The game wrote out no changed classes at all"; exit 1; }
           need() { # text that must be there, what it means
@@ -100,4 +103,7 @@ jobs:
           need playAtScheduledTime "the exact-timing hook (ChannelPlayMixin)"
           need "implements.*SourceAccessor" "access to a sound's audio source (SourceAccessor)"
           need "implements.*SourceManagerAccessor" "access to a sound's channel (SourceManagerAccessor)"
-          echo "All five hooks went in, the sound engine started, and the language file loaded"
+          # These two are optional hooks, so the game starts without them. Here they must be in.
+          need 'invoke.*wavefront\$subtitleArrives' "the subtitle timing hook (SubtitleOverlayMixin)"
+          need 'invoke.*wavefront\$subtitleColour' "the subtitle colour hook (SubtitleOverlayMixin)"
+          echo "All hooks went in, the sound engine started, and the language file loaded"

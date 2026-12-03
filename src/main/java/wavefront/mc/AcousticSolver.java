@@ -94,6 +94,8 @@ public final class AcousticSolver {
         public float bassSend = 0f;
         /** True if the wave simulation supplied the bass for this result. */
         public boolean waveBass = false;
+        /** True if something stands in the straight line between the sound and the listener. */
+        public boolean blocked = false;
         /** True if part of the sound came through the blocks themselves. */
         public boolean throughBlocks = false;
         /** Where on a surface that part comes out, or null. */
@@ -352,6 +354,7 @@ public final class AcousticSolver {
 
         Solved result = finish(level, listener, lis, src, arrivals, cfg, listenerIn, wet, throughBlocks);
         result.partial = partial;
+        result.blocked = true;
         result.throughBlocks = throughBlocks != null;
         if (solidPath != null) result.thudFrom = new Vec3(solidPath.from[0], solidPath.from[1], solidPath.from[2]);
         return result;

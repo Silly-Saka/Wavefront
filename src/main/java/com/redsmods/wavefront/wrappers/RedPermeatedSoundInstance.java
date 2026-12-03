@@ -28,6 +28,9 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
     @Getter @lombok.Setter private float delaySeconds = 0f;
     @Getter @lombok.Setter private long startNanos = 0L;
     private boolean movingLastTick = false;
+    /** Wavefront: for the subtitle. How loud the sound is to the listener (0 to 1), and whether walls clearly dulled it. */
+    @Getter private volatile float subtitleHeard = 1f;
+    @Getter private volatile boolean subtitleMuffled = false;
     /** Wavefront: true for an echo copy. It is steered by the sound it repeats, never solved on its own. */
     @Getter @lombok.Setter private boolean fixedEcho = false;
     /** Wavefront: for an echo copy, the point on the surface the sound bounces off. */
@@ -116,6 +119,13 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
         updateMuffle();
         updateDopplerVelocity();
         updateHeardPosition();
+        wavefront.mc.Subtitles.moving(this);
+    }
+
+    /** Wavefront: what the subtitle should know about this sound. */
+    public void setSubtitleLook(float heard, boolean muffled) {
+        this.subtitleHeard = heard;
+        this.subtitleMuffled = muffled;
     }
 
     /** Wavefront: keeps OpenAL informed of the real source's speed so it can shift the pitch. */

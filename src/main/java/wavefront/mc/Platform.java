@@ -48,6 +48,21 @@ public final class Platform {
         return id == null ? null : TagKey.create(Registries.BLOCK, id);
     }
 
+    /** A stand-in "which sound is this" entry whose only job is to carry a subtitle's words to the game's subtitle box. */
+    public static net.minecraft.client.sounds.WeighedSoundEvents subtitled(Component text) {
+        //? if >=1.21.11 {
+        net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.tryParse("wavefront:subtitle");
+        //?} else {
+        /*net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse("wavefront:subtitle");
+        *///?}
+        return new net.minecraft.client.sounds.WeighedSoundEvents(id, null) {
+            @Override
+            public Component getSubtitle() {
+                return text;
+            }
+        };
+    }
+
     /** Shows the player a line of text: above the hotbar, or in chat. */
     public static void tell(Component text, boolean aboveHotbar) {
         Minecraft client = Minecraft.getInstance();
