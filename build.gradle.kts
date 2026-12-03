@@ -125,7 +125,19 @@ repositories {
     maven("https://maven.bawnorton.com/releases") // MixinSquared
     maven("https://api.modrinth.com/maven") // Modrinth
     maven ("https://maven.maxhenkel.de/repository/public") // Simple Voice Chat API
-    maven("https://libraries.minecraft.net") // Mojang's own builds of some libraries (needed for 26.2)
+}
+
+// Minecraft 26.2 uses Mojang's own build of one library (lwjgl-freetype), which this version of
+// Loom looks for in the wrong place. The standard build has the same classes, and it is only
+// needed here to compile against, so that one is used instead.
+configurations.all {
+    resolutionStrategy.eachDependency {
+        val wanted = requested.version
+        if (requested.group == "org.lwjgl" && wanted != null && wanted.contains("-mojang-")) {
+            useVersion(wanted.substringBefore("-mojang-"))
+            because("Mojang's own build is not on Maven Central")
+        }
+    }
 }
 
 dependencies {
