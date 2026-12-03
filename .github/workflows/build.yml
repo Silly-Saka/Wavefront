@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    # These three branches are kept as copies of main, so building them again would only repeat it.
+    branches-ignore: [neoforge, versions, mc121]
   pull_request:
   workflow_dispatch:
 
