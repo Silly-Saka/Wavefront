@@ -548,6 +548,7 @@ public class RaycastingHelper {
                 copy.setEchoDirection(echo.direction);
                 copy.setEchoBounce(echo.bounce);
                 copy.setBandGains(echoFilterGain(echo.gain, volume), echo.gainLF, echo.gainHF, true);
+                copy.setSubtitleLook(Math.min(1f, volume) * echo.gain, false); // how loud the echo is to the listener
                 copy.setDelaySeconds(echo.seconds);
                 // A loop's echo can be started again later, so it need not hold a channel while silent.
                 copy.setRetireWhenSilent(original.isLooping() && !originalSound.getSound().shouldStream());

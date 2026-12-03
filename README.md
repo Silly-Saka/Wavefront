@@ -45,7 +45,7 @@ YetAnotherConfigLib is no longer needed on any of them.
 - **Sound through blocks** — Footsteps, pistons, explosions, and other impacts can travel through connected solid blocks.
 - **Modded block support** — Unknown blocks are assigned approximate acoustic properties based on their tags, sounds, and textures.
 - **Simple Voice Chat support** — Voice audio uses the same occlusion and diffraction calculations, and voices can be Doppler-shifted when players move quickly.
-- **Subtitles that follow the sound** — Minecraft's own subtitles appear when a sound reaches you, go greyer for quieter sounds, and add one word when it clearly applies: (muffled), (higher-pitched), or (lower-pitched).
+- **Subtitles that follow the sound** — Minecraft's own subtitles appear when a sound reaches you, go greyer for quieter sounds, and add one word when it clearly applies: (muffled), (higher-pitched), or (lower-pitched). A clear echo gets its own line marked (echo).
 - **Sound dots** — An optional accessibility view that shows sounds as marks on the surfaces they reach. Different kinds of sound get different shapes and colours, and louder sounds leave more marks. Needs Minecraft 1.21.11 or newer.
 
 Wavefront keeps Sound Physics Perfected's ray-traced reverb system while adding its own calculations for how sound travels through and around the world.

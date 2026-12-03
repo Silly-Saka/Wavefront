@@ -27,7 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li>one word in brackets is added when walls clearly dulled the sound ("muffled") or movement
  *     clearly shifted its pitch ("higher-pitched", "lower-pitched": said that way so nobody
  *     reads them as louder and quieter);</li>
- * <li>echoes get no lines of their own;</li>
+ * <li>a sound's echoes share one line of their own, marked "echo", and only when an echo is
+ *     clearly there;</li>
  * <li>with Sound Dots on, a line takes the colour of that sound's dots.</li>
  * </ul>
  * Everything here runs on the game's main thread.
@@ -50,6 +51,12 @@ public final class Subtitles {
      * sprinting more or less straight towards or away from the listener. Walking is still too slow.
      */
     private static final double MAKER_SHIFT_ON = 0.015, MAKER_SHIFT_OFF = 0.011;
+    /**
+     * An echo gets a subtitle when it is at least this loud to the listener, on the same 0 to 1
+     * scale as other sounds: 0.06 is about 24 dB under full loudness. Fainter echoes are still
+     * played, just not announced.
+     */
+    private static final float ECHO_HEARD = 0.06f;
     /** A playing sound's pitch has to stay changed for this many ticks before it is said. */
     private static final int STEADY_TICKS = 4;
     /** The same sound is not announced again sooner than this. */
@@ -65,6 +72,8 @@ public final class Subtitles {
     private static final class Known {
         final WeighedSoundEvents set;
         final float range;
+        /** True for an echo of a sound: its line reads "... (echo)" and takes no other word. */
+        boolean echo;
         boolean shown;
         int pitch, pitchSeen, pitchTicks;
         long lastSaid;
@@ -116,9 +125,14 @@ public final class Subtitles {
         if (passing) return false;
         overlay = to;
         if (!on() || !(sound instanceof RedPermeatedSoundInstance s) || set == null || set.getSubtitle() == null) return false;
-        if (s.isFixedEcho()) return true; // an echo belongs to the sound it repeats: one line, not one per echo
+        boolean echo = s.isFixedEcho();
+        // Echoes: only ones that are clearly there, and not the ones that join a sound already
+        // playing (a looping sound gains and loses those all the time). They all carry the same
+        // words, so the game keeps them on one line however many surfaces they come off.
+        if (echo && (s.getFollowSource() > 0 || s.getSubtitleHeard() < ECHO_HEARD)) return true;
         if (s.getSubtitleHeard() <= 0f) return true; // nothing of it reaches the listener
         Known known = new Known(set, range);
+        known.echo = echo;
         KNOWN.put(s, known);
         float delay = Config.getInstance().soundDelay ? s.getDelaySeconds() : 0f;
         if (delay > 0.05f) {
@@ -248,9 +262,13 @@ public final class Subtitles {
             Component original = known.set.getSubtitle();
             if (original == null) return;
             List<Component> words = new ArrayList<>(2);
-            if (s.isSubtitleMuffled()) words.add(Component.translatable("wavefront.subtitle.muffled"));
-            if (pitch > 0) words.add(Component.translatable("wavefront.subtitle.higher"));
-            if (pitch < 0) words.add(Component.translatable("wavefront.subtitle.lower"));
+            if (known.echo) {
+                words.add(Component.translatable("wavefront.subtitle.echo"));
+            } else {
+                if (s.isSubtitleMuffled()) words.add(Component.translatable("wavefront.subtitle.muffled"));
+                if (pitch > 0) words.add(Component.translatable("wavefront.subtitle.higher"));
+                if (pitch < 0) words.add(Component.translatable("wavefront.subtitle.lower"));
+            }
 
             // With nothing to add, the game gets exactly what it would have had.
             Component text = original;
