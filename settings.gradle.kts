@@ -45,9 +45,17 @@ stonecutter {
 		// that are the same underneath: 1.21-1.21.1, 1.21.2-1.21.3, 1.21.4, 1.21.5, 1.21.6-1.21.8,
 		// 1.21.9-1.21.10 and 1.21.11.
 		for (version in listOf("1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11")) {
-			if (wanted("$version-fabric")) vers("$version-fabric", version).buildscript = "build.fabric-1.21.gradle.kts"
+			if (wanted("$version-fabric")) vers("$version-fabric", version).buildscript = "build.fabric-1.x.gradle.kts"
 			if (wanted("$version-neoforge")) vers("$version-neoforge", version).buildscript = "build.neoforge.gradle.kts"
 			if (wanted("$version-forge")) vers("$version-forge", version).buildscript = "build.forge.gradle.kts"
+		}
+		// Minecraft 1.20. The jars cover 1.20-1.20.1, 1.20.2, 1.20.3-1.20.4 and 1.20.5-1.20.6.
+		// Up to 1.20.4 Forge ran the game with scrambled names, which takes a build script of its own.
+		// NeoForge only split off from Forge after 1.20.1, so for 1.20-1.20.1 the Forge jar serves both.
+		for (version in listOf("1.20.1", "1.20.2", "1.20.4", "1.20.6")) {
+			if (wanted("$version-fabric")) vers("$version-fabric", version).buildscript = "build.fabric-1.x.gradle.kts"
+			if (version != "1.20.1" && wanted("$version-neoforge")) vers("$version-neoforge", version).buildscript = "build.neoforge.gradle.kts"
+			if (wanted("$version-forge")) vers("$version-forge", version).buildscript = if (version == "1.20.6") "build.forge.gradle.kts" else "build.forge-srg.gradle.kts"
 		}
 
 		vcsVersion = "26.1-fabric"

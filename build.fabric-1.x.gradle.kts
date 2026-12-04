@@ -1,7 +1,7 @@
-// Builds Wavefront for Fabric on Minecraft 1.21. Minecraft 26 and newer are built by
+// Builds Wavefront for Fabric on Minecraft 1.20 and 1.21. Minecraft 26 and newer are built by
 // build.gradle.kts. The difference: up to 1.21.11 the game's code is shipped with scrambled
-// names, so this build translates the mod to those names at the end ("remapping") and runs on
-// Java 21. The source files are the same for every version.
+// names, so this build translates the mod to those names at the end ("remapping"), and it runs
+// on an older Java. The source files are the same for every version.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.loom.remap)
@@ -20,6 +20,8 @@ val fabricLoaderVersion = property("deps.fabric_loader_version").toString()
 val fabricApiVersion = property("deps.fabric_api_version").toString()
 val modmenuVersion = property("deps.modmenu_version").toString()
 val voicechatApiVersion = property("deps.voicechat_api_version").toString()
+// Minecraft 1.20 to 1.20.4 runs on Java 17. From 1.20.5 to 1.21.11 it is Java 21.
+val javaVersion = if (stonecutter.eval(mcVersion, "<1.20.5")) 17 else 21
 
 version = "$modVersion+$mcVersion-fabric"
 group = property("mod.group").toString()
@@ -86,17 +88,19 @@ tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("prodClient"
     mods.from(tasks.remapJar)
     mods.from(playedWith)
     runDir = project.file("run")
-    // Minecraft 1.21 runs on Java 21, whatever this build itself is running on.
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    // The game is started with the Java it was made for, whatever this build itself is running on.
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(javaVersion) }
     // Writes out every class the mod's hooks changed, so the test can check they went in.
     jvmArgs.add("-Dmixin.debug.export=true")
 }
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(javaVersion)
     }
 }
+
+apply(from = rootProject.file("gradle/peek.gradle.kts"))
 
 tasks.withType<JavaCompile>().configureEach {
     // Show every mistake at once rather than the first hundred.

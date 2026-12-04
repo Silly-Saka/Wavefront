@@ -10,9 +10,12 @@ val modId = property("mod.id").toString()
 val modVersion = property("mod.version").toString()
 val mcVersion = property("mod.mc_version").toString()
 val neoforgeVersion = property("deps.neoforge_version").toString()
-// Minecraft 1.21 runs on Java 21. Minecraft 26 and newer need Java 25.
+// Minecraft 26 and newer need Java 25. From 1.20.5 to 1.21.11 it is Java 21, before that Java 17.
 val modern = !mcVersion.startsWith("1.")
-val javaVersion = if (modern) 25 else 21
+val old = stonecutter.eval(mcVersion, "<1.20.5")
+val javaVersion = if (modern) 25 else if (old) 17 else 21
+// Forge and NeoForge are told about the same hooks, so they share one list of them.
+val hooksFile = "wavefront.neoforge.mixins.json"
 
 version = "$modVersion+$mcVersion-neoforge"
 group = property("mod.group").toString()
@@ -71,7 +74,16 @@ tasks.jar {
         rename { "LICENSE-Wavefront.txt" }
     }
     from(rootProject.file("LICENSE-Sound-Physics-Perfected.txt"))
+
+    // Before 1.20.5, NeoForge was told about the hooks in the jar's own label.
+    if (old) {
+        manifest {
+            attributes["MixinConfigs"] = hooksFile
+        }
+    }
 }
+
+apply(from = rootProject.file("gradle/peek.gradle.kts"))
 
 // The values filled into the mod's description file and language file.
 val resourceValues = mapOf(
@@ -83,21 +95,30 @@ val resourceValues = mapOf(
     "source" to project.property("mod.source").toString(),
     "issues" to project.property("mod.issues").toString(),
     "license" to project.property("mod.license").toString(),
-    // Which NeoForge versions the jar accepts. For 1.21 the Minecraft version already narrows it down.
-    "neoforge_range" to if (modern) "[$neoforgeVersion,)" else "[21.0.0-beta,)",
+    // Which NeoForge versions the jar accepts. Before 26 the Minecraft version already narrows it down.
+    "neoforge_range" to if (modern) "[$neoforgeVersion,)" else if (mcVersion.startsWith("1.20")) "[20.2.0-beta,)" else "[21.0.0-beta,)",
     // NeoForge renamed the setting that points at the mod's picture.
     "icon_key" to if (modern) "iconFile" else "logoFile",
+    // From 1.20.5 on the description file names the hooks. Before that the jar's label did.
+    "hooks" to if (old) "" else "[[mixins]]\nconfig = \"$hooksFile\"",
+    // How the description file says "this is needed" changed in 1.20.4.
+    "needed" to if (stonecutter.eval(mcVersion, "<1.20.3")) "mandatory = true" else "type = \"required\"",
 )
 
 tasks.processResources {
     val props = resourceValues
+    val underOldName = old
     inputs.properties(props)
 
     filesMatching("**/lang/en_us.json") {
         expand(props)
         filteringCharset = "UTF-8"
     }
-    filesMatching("META-INF/neoforge.mods.toml") { expand(props) }
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(props)
+        // Before 1.20.5, NeoForge still looked for this file under Forge's name for it.
+        if (underOldName) name = "mods.toml"
+    }
 
     // Files that only the Fabric and Forge builds use.
     exclude("fabric.mod.json", "META-INF/mods.toml", "wavefront.mixins.json")

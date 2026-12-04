@@ -1,6 +1,8 @@
-// Builds Wavefront for Forge. Fabric is built by build.gradle.kts (Minecraft 26) and
-// build.fabric-1.21.gradle.kts (Minecraft 1.21), NeoForge by build.neoforge.gradle.kts. All of
-// them use the same source files, and Stonecutter switches the few loader-specific lines on and off.
+// Builds Wavefront for Forge on Minecraft 1.20.6 and newer. Forge for 1.20 to 1.20.4 is built by
+// build.forge-srg.gradle.kts, Fabric by build.gradle.kts (Minecraft 26) and
+// build.fabric-1.x.gradle.kts (Minecraft 1.20 and 1.21), NeoForge by build.neoforge.gradle.kts.
+// All of them use the same source files, and Stonecutter switches the few loader-specific lines
+// on and off.
 plugins {
     id("java")
     id("net.minecraftforge.gradle") version "7.0.41"
@@ -13,7 +15,8 @@ val modVersion = property("mod.version").toString()
 val mcVersion = property("mod.mc_version").toString()
 // Written as Forge writes it: the Minecraft version, a dash, the Forge version. For example 1.21.1-52.1.20.
 val forgeVersion = property("deps.forge_version").toString()
-// Minecraft 1.21 runs on Java 21. Minecraft 26 and newer need Java 25.
+// Minecraft 26 and newer need Java 25. From 1.20.5 to 1.21.11 it is Java 21.
+// (Forge for 1.20.4 and older is built by build.forge-srg.gradle.kts.)
 val modern = !mcVersion.startsWith("1.")
 val javaVersion = if (modern) 25 else 21
 // Forge and NeoForge are told about the same hooks, so they share one list of them.
@@ -65,6 +68,8 @@ dependencies {
     // Only needed to compile the voice chat hook. Simple Voice Chat itself is optional when playing.
     compileOnly("de.maxhenkel.voicechat:voicechat-api:${property("deps.voicechat_api_version")}")
 }
+
+apply(from = rootProject.file("gradle/peek.gradle.kts"))
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"

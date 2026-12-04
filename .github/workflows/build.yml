@@ -5,6 +5,10 @@ on:
   pull_request:
   # Also lets a build be started by hand from the Actions page.
   workflow_dispatch:
+    inputs:
+      targets:
+        description: 'Only these jars, for example ["1.20.1-forge", "1.20.1-fabric"]. Empty means all of them.'
+        default: ''
 
 jobs:
   maths:
@@ -26,19 +30,21 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # Ten at a time. All thirty at once got the download sites to turn some of them away.
+      # Ten at a time. All of them at once got the download sites to turn some of them away.
       max-parallel: 10
       matrix:
         # One jar per Minecraft version and mod loader.
-        target: [26.3-fabric, 26.3-neoforge, 26.2-fabric, 26.2-neoforge, 26.1-fabric, 26.1-neoforge, 1.21.11-fabric, 1.21.11-neoforge, 1.21.10-fabric, 1.21.10-neoforge, 1.21.8-fabric, 1.21.8-neoforge, 1.21.5-fabric, 1.21.5-neoforge, 1.21.4-fabric, 1.21.4-neoforge, 1.21.3-fabric, 1.21.3-neoforge, 1.21.1-fabric, 1.21.1-neoforge, 26.3-forge, 26.2-forge, 26.1-forge, 1.21.11-forge, 1.21.10-forge, 1.21.8-forge, 1.21.5-forge, 1.21.4-forge, 1.21.3-forge, 1.21.1-forge]
+        target: ${{ fromJSON(inputs.targets || '["26.3-fabric", "26.3-neoforge", "26.2-fabric", "26.2-neoforge", "26.1-fabric", "26.1-neoforge", "1.21.11-fabric", "1.21.11-neoforge", "1.21.10-fabric", "1.21.10-neoforge", "1.21.8-fabric", "1.21.8-neoforge", "1.21.5-fabric", "1.21.5-neoforge", "1.21.4-fabric", "1.21.4-neoforge", "1.21.3-fabric", "1.21.3-neoforge", "1.21.1-fabric", "1.21.1-neoforge", "26.3-forge", "26.2-forge", "26.1-forge", "1.21.11-forge", "1.21.10-forge", "1.21.8-forge", "1.21.5-forge", "1.21.4-forge", "1.21.3-forge", "1.21.1-forge", "1.20.6-fabric", "1.20.6-neoforge", "1.20.6-forge", "1.20.4-fabric", "1.20.4-neoforge", "1.20.4-forge", "1.20.2-fabric", "1.20.2-neoforge", "1.20.2-forge", "1.20.1-fabric", "1.20.1-forge"]') }}
     steps:
       - uses: actions/checkout@v6
 
-      # Minecraft 1.21 is built and run with Java 21, Minecraft 26 with Java 25. Gradle itself runs on 25.
+      # Minecraft 1.20 to 1.20.4 is built and run with Java 17, 1.20.5 to 1.21.11 with Java 21,
+      # Minecraft 26 with Java 25. Gradle itself runs on 25.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: |
+            17
             21
             25
 
@@ -48,9 +54,9 @@ jobs:
         run: |
           chmod +x gradlew
           build() {
-            ./gradlew :${{ matrix.target }}:build -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 --stacktrace
+            ./gradlew :${{ matrix.target }}:build -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64 --stacktrace
           }
-          # Thirty of these run at once and each downloads its tools, so now and then a download
+          # Several of these run at once and each downloads its tools, so now and then a download
           # times out. One more try a little later gets past that.
           build || { echo "First try failed; trying again in a minute"; sleep 60; build; } || { echo "Second try failed; last try in three minutes"; sleep 180; build; }
 
@@ -61,13 +67,27 @@ jobs:
           test "$(unzip -l "$JAR" | grep -cE "LICENSE-Wavefront.txt|LICENSE-Sound-Physics-Perfected.txt|WavefrontMod.class")" = "3"
           case "${{ matrix.target }}" in
             *-fabric) test "$(unzip -l "$JAR" | grep -c "fabric.mod.json")" = "1" ;;
+            # Before 1.20.5 NeoForge still used Forge's file name and Forge's way of naming the hooks.
+            1.20.2-neoforge|1.20.4-neoforge)
+              test "$(unzip -l "$JAR" | grep -cE "META-INF/mods.toml|wavefront.neoforge.mixins.json")" = "2"
+              test "$(unzip -l "$JAR" | grep -cE "fabric.mod.json|neoforge.mods.toml")" = "0"
+              unzip -p "$JAR" META-INF/mods.toml | grep -q 'modId = "neoforge"'
+              unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "MixinConfigs: wavefront.neoforge.mixins.json" ;;
             *-neoforge)
               test "$(unzip -l "$JAR" | grep -cE "META-INF/neoforge.mods.toml|wavefront.neoforge.mixins.json")" = "2"
               test "$(unzip -l "$JAR" | grep -c "fabric.mod.json")" = "0" ;;
             *-forge)
               test "$(unzip -l "$JAR" | grep -cE "META-INF/mods.toml|wavefront.neoforge.mixins.json")" = "2"
               test "$(unzip -l "$JAR" | grep -cE "fabric.mod.json|neoforge.mods.toml")" = "0"
+              unzip -p "$JAR" META-INF/mods.toml | grep -q 'modId = "forge"'
               unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "MixinConfigs: wavefront.neoforge.mixins.json" ;;
+          esac
+          # Forge up to 1.20.4 runs the game with scrambled names, so the jar has to carry the
+          # table that tells the hooks what their targets are called there.
+          case "${{ matrix.target }}" in
+            1.20.1-forge|1.20.2-forge|1.20.4-forge)
+              test "$(unzip -l "$JAR" | grep -c "wavefront.refmap.json")" = "1"
+              unzip -p "$JAR" wavefront.neoforge.mixins.json | grep -q '"refmap"' ;;
           esac
 
       - uses: actions/upload-artifact@v6
@@ -80,6 +100,8 @@ jobs:
     # Every jar above, gathered into one download called wavefront-all-versions.
     name: All versions in one download
     needs: jar
+    # Not when only some of the jars were asked for.
+    if: ${{ !inputs.targets }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v7
@@ -92,7 +114,7 @@ jobs:
         run: |
           rm -f all/*-sources.jar
           ls -1 all
-          test "$(ls -1 all/*.jar | wc -l)" = "30"
+          test "$(ls -1 all/*.jar | wc -l)" = "41"
 
       - uses: actions/upload-artifact@v6
         with:

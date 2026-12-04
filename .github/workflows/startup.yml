@@ -7,6 +7,10 @@ name: Start-up test
 # settings screen.
 on:
   workflow_dispatch:
+    inputs:
+      targets:
+        description: 'Only these, for example ["1.20.1-forge", "1.20.1-fabric"]. Empty means all of them.'
+        default: ''
   push:
     branches: [main]
 
@@ -17,20 +21,21 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      # Ten at a time. All thirty at once got the download sites to turn some of them away.
+      # Ten at a time. All of them at once got the download sites to turn some of them away.
       max-parallel: 10
       matrix:
-        target: [26.3-fabric, 26.3-neoforge, 26.2-fabric, 26.2-neoforge, 26.1-fabric, 26.1-neoforge, 1.21.11-fabric, 1.21.11-neoforge, 1.21.10-fabric, 1.21.10-neoforge, 1.21.8-fabric, 1.21.8-neoforge, 1.21.5-fabric, 1.21.5-neoforge, 1.21.4-fabric, 1.21.4-neoforge, 1.21.3-fabric, 1.21.3-neoforge, 1.21.1-fabric, 1.21.1-neoforge, 26.3-forge, 26.2-forge, 26.1-forge, 1.21.11-forge, 1.21.10-forge, 1.21.8-forge, 1.21.5-forge, 1.21.4-forge, 1.21.3-forge, 1.21.1-forge]
+        target: ${{ fromJSON(inputs.targets || '["26.3-fabric", "26.3-neoforge", "26.2-fabric", "26.2-neoforge", "26.1-fabric", "26.1-neoforge", "1.21.11-fabric", "1.21.11-neoforge", "1.21.10-fabric", "1.21.10-neoforge", "1.21.8-fabric", "1.21.8-neoforge", "1.21.5-fabric", "1.21.5-neoforge", "1.21.4-fabric", "1.21.4-neoforge", "1.21.3-fabric", "1.21.3-neoforge", "1.21.1-fabric", "1.21.1-neoforge", "26.3-forge", "26.2-forge", "26.1-forge", "1.21.11-forge", "1.21.10-forge", "1.21.8-forge", "1.21.5-forge", "1.21.4-forge", "1.21.3-forge", "1.21.1-forge", "1.20.6-fabric", "1.20.6-neoforge", "1.20.6-forge", "1.20.4-fabric", "1.20.4-neoforge", "1.20.4-forge", "1.20.2-fabric", "1.20.2-neoforge", "1.20.2-forge", "1.20.1-fabric", "1.20.1-forge"]') }}
     steps:
       - uses: actions/checkout@v6
 
-      # Minecraft 1.21 is built and run with Java 21, Minecraft 26 with Java 25. Gradle itself runs on 25.
-      # Forge's launcher tool also asks for Java 8.
+      # Minecraft 1.20 to 1.20.4 is built and run with Java 17, 1.20.5 to 1.21.11 with Java 21,
+      # Minecraft 26 with Java 25. Gradle itself runs on 25. Forge's launcher tool also asks for Java 8.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: |
             8
+            17
             21
             25
 
@@ -43,15 +48,15 @@ jobs:
       - name: Launch the game for a few minutes
         run: |
           chmod +x gradlew
-          ONLY="-Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64"
-          # Fabric on Minecraft 1.21 is launched as a player would have it: the real game with the
+          ONLY="-Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64"
+          # Fabric on Minecraft 1.20 and 1.21 is launched as a player would have it: the real game with the
           # finished jar in it. That is the only way to see the jar's translated names are right.
           # Everything else is launched from the build, which for those is the same thing.
           case "${{ matrix.target }}" in
-            1.21*-fabric) RUN=prodClient; PREPARE=remapJar ;;
+            1.2*-fabric) RUN=prodClient; PREPARE=remapJar ;;
             *) RUN=runClient; PREPARE=compileJava ;;
           esac
-          # A download now and then times out when thirty of these run at once, hence the second try.
+          # A download now and then times out when many of these run at once, hence the second try.
           prepare() {
             ./gradlew :${{ matrix.target }}:$PREPARE -q $ONLY
           }
