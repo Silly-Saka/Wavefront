@@ -39,6 +39,13 @@ public final class SoundShape {
      * and the others as none.
      */
     public static final double POWER_QUIET = 0.4, POWER_LOUD = 0.8;
+    /**
+     * No volume counts for more than this, which is an explosion's. The game plays a few sounds
+     * far louder only so that they are heard a long way off (a raid horn at 64), and that does
+     * not make them bangs: without this limit, one of the four raid horn recordings and one of
+     * the eight goat horns measured as part-bangs.
+     */
+    public static final double VOLUME_MOST = 4.0;
     /** A recording never louder than this (of full scale) is treated as silence. */
     private static final double SILENT = 0.01;
 
@@ -57,7 +64,7 @@ public final class SoundShape {
 
         /** How much of a bang this sound is when played at the given volume: 0 for none, 1 for fully. */
         public double bang(float volume) {
-            double power = bass * Math.max(0.0, volume);
+            double power = bass * Math.max(0.0, Math.min(VOLUME_MOST, volume));
             return sudden() * clamp((power - POWER_QUIET) / (POWER_LOUD - POWER_QUIET));
         }
     }

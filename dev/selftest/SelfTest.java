@@ -866,6 +866,11 @@ public class SelfTest {
         check("bang: a click is none however loud", click.bang(64f) == 0.0, "");
         check("bang: a swelling horn is none however loud", swell.bang(64f) == 0.0, "");
         check("bang: a quiet thump is none", thump.bang(1f) == 0.0, "");
+        // The raid horn recording that starts most suddenly, as measured from the game's files: attack 16 ms, bass 0.083.
+        check("bang: a raid horn is none, even at its volume of 64", new SoundShape.Measure(0.9, 0.016, 0.083).bang(64f) == 0.0, "");
+        // The game's four explosion recordings, as measured: bass 0.206, 0.240, 0.238, 0.252, all starting within 3 ms.
+        check("bang: every one of the game's explosions is a full bang",
+                new SoundShape.Measure(0.9, 0.001, 0.206).bang(4f) == 1.0 && new SoundShape.Measure(0.9, 0.003, 0.240).bang(4f) == 1.0, "");
         check("bang: measured, a loud horn from another mod no longer counts", BlastWave.bang("somemod:horn", 16f, true, swell) == 0.0, "");
         check("bang: measured, a cannon from another mod counts", BlastWave.bang("somemod:cannon.fire", 6f, true, boom) == 1.0, "");
         check("bang: not measured, the cannon still counts by loudness", BlastWave.bang("somemod:cannon.fire", 6f, true, null) == 1.0, "");

@@ -548,7 +548,7 @@ public class RaycastingHelper {
 
     private static final Queue<WaitingBlast> waitingBlasts = new ConcurrentLinkedQueue<>();
     /** How long a bang waits for its recording to be measured before the older rule of name and loudness decides. */
-    private static final long BLAST_WAIT_NANOS = 90_000_000L;
+    private static final long BLAST_WAIT_NANOS = 200_000_000L;
 
     /** Called every tick: decides the bangs that were waiting for their recording to be measured. */
     private static void decideWaitingBlasts() {
@@ -575,8 +575,9 @@ public class RaycastingHelper {
             wavefront.acoustics.SoundShape.Measure measure = wavefront.mc.SoundMeasures.of(originalSound.getSound());
             if (measure == null && !lastTry && wavefront.mc.SoundMeasures.pending(originalSound.getSound())) {
                 // The first time this sound has ever been played, and its recording is still being
-                // listened to. The rumble only begins a tenth of a second after the bang, so
-                // there is time to wait for the answer.
+                // listened to. The rumble begins a tenth of a second after the bang and goes
+                // on for half a second, so there is time to wait for the answer: at worst the
+                // first part of the rumble is missed.
                 waitingBlasts.add(new WaitingBlast(world, playerPos, sourcePos, originalSound, original, fullVolume, volume, pitch, solved, madeAt));
                 return;
             }

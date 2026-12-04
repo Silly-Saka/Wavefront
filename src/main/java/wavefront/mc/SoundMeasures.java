@@ -220,11 +220,20 @@ public final class SoundMeasures {
                 try {
                     long start = System.nanoTime();
                     SoundShape.Measure m = read(file);
-                    double millis = (System.nanoTime() - start) / 1e6;
+                    double first = (System.nanoTime() - start) / 1e6;
                     if (m == UNREADABLE) throw new IllegalStateException("not a kind of recording the mod can read");
+                    // The first file read is the slowest by far: Java has not yet sped the reader
+                    // up. Reading it a few more times here does that speeding-up now, so the first
+                    // real sound does not pay for it, and shows what a later file costs.
+                    double later = first;
+                    for (int again = 0; again < 4; again++) {
+                        start = System.nanoTime();
+                        read(file);
+                        later = (System.nanoTime() - start) / 1e6;
+                    }
                     WavefrontMod.DEBUG_LOGGER.info(String.format(Locale.ROOT,
-                            "Wavefront: sound measuring ready (an explosion measures as sudden %.2f, bass %.3f, a full bang: %s; took %.1f ms)",
-                            m.sudden(), m.bass(), m.bang(4f) >= 1.0 ? "yes" : "NO", millis));
+                            "Wavefront: sound measuring ready (an explosion measures as sudden %.2f, bass %.3f, a full bang: %s; took %.1f ms the first time, %.1f ms the fifth)",
+                            m.sudden(), m.bass(), m.bang(4f) >= 1.0 ? "yes" : "NO", first, later));
                 } catch (Throwable t) {
                     WavefrontMod.DEBUG_LOGGER.warn("Wavefront: sound measuring NOT WORKING, bangs are told by name instead: {}", String.valueOf(t));
                 }
