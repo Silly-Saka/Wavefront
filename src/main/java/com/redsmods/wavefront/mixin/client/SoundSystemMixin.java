@@ -90,7 +90,21 @@ public abstract class SoundSystemMixin {
                 double soundY = sound.getY();
                 double soundZ = sound.getZ();
                 Vec3 soundPos = new Vec3(soundX, soundY, soundZ);
-                if(Config.getInstance().procRange != -1 && soundPos.subtract(playerEyePos).length() > Config.getInstance().procRange) { // if sounds are too far, let it proc through vanilla means.
+                double away = soundPos.subtract(playerEyePos).length();
+                // The volume the mod will play it at, which also sets how far it carries.
+                float played = sound.getVolume() * Math.max(1f, Config.getInstance().volumeMultiplier);
+                // Sounds beyond the Processing Range are left to the game. Not the ones the game
+                // plays to be heard from any distance, though (thunder): those are rare, and
+                // left to the game they would arrive at once and unmuffled.
+                if (Config.getInstance().procRange != -1 && away > Config.getInstance().procRange
+                        && !wavefront.acoustics.Earshot.heardEverywhere(played)) {
+                    return;
+                }
+                // Wavefront: a short sound too far away to be heard at all is left to the game as
+                // well, which plays it silently. Rain on the surface far above a mine is the
+                // usual case: seven sounds a second that nobody can hear.
+                if (!(sound instanceof net.minecraft.client.resources.sounds.TickableSoundInstance) && !sound.isLooping()
+                        && wavefront.acoustics.Earshot.outOf(away, played, sound.getSound().getAttenuationDistance())) {
                     return;
                 }
 

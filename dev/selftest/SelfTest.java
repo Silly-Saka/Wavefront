@@ -491,6 +491,7 @@ public class SelfTest {
 
         waveChecks();
         blastChecks();
+        earshotChecks();
         autoQualityChecks();
         structureChecks(db);
         extraChecks();
@@ -764,6 +765,16 @@ public class SelfTest {
     }
 
     /** The blast wave: nothing in the open, a rolling tail between walls, and never more than the caps allow. */
+    static void earshotChecks() {
+        check("earshot: rain 30 blocks overhead cannot be heard", Earshot.outOf(30, 0.2f, 16), "");
+        check("earshot: rain 12 blocks away can", !Earshot.outOf(12, 0.2f, 16), "");
+        check("earshot: just out of range still counts, in case the listener is walking towards it", !Earshot.outOf(20, 0.2f, 16), "");
+        check("earshot: an explosion carries 64 blocks", !Earshot.outOf(60, 4f, 16) && Earshot.outOf(80, 4f, 16), "");
+        check("earshot: a sound that says it carries further is believed", !Earshot.outOf(40, 1f, 48), "");
+        check("earshot: thunder is never out of earshot", !Earshot.outOf(5000, 10000f, 16), "");
+        check("earshot: thunder is heard everywhere, an explosion is not", Earshot.heardEverywhere(10000f) && !Earshot.heardEverywhere(4f), "");
+    }
+
     /** A made-up recording: a tone that dies away (decay in seconds), optionally swelling in first (swell in seconds). */
     static short[] tone(int rate, double seconds, double hertz, double level, double decay, double swell) {
         short[] out = new short[(int) (rate * seconds)];
