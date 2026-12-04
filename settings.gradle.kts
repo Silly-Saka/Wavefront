@@ -1,9 +1,13 @@
 pluginManagement {
 	repositories {
-		// Stonecutter is looked for where it lives before anywhere else. Asking the big download
-		// sites for it first got builds turned away when many ran at once.
+		// Each build tool is looked for on its maker's own download site before anywhere else.
+		// Asking the big shared sites first got builds turned away when many ran at once. (If a
+		// tool is not on its maker's site after all, the full list below is still gone through.)
 		maven("https://maven.kikugie.dev/releases") { content { includeGroupByRegex("dev\\.kikugie.*") } }
 		maven("https://maven.kikugie.dev/snapshots") { content { includeGroupByRegex("dev\\.kikugie.*") } }
+		maven("https://maven.neoforged.net/releases") { content { includeGroupByRegex("net\\.neoforged.*") } }
+		maven("https://maven.minecraftforge.net") { content { includeGroupByRegex("net\\.minecraftforge.*") } }
+		maven("https://maven.fabricmc.net") { content { includeGroupByRegex("net\\.fabricmc.*|fabric-loom.*") } }
 		mavenCentral()
 		gradlePluginPortal()
 		maven("https://maven.fabricmc.net")
