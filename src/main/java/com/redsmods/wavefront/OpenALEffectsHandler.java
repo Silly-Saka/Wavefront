@@ -40,6 +40,32 @@ public class OpenALEffectsHandler {
     /**
      * Apply reverb settings to a specific OpenAL source
      */
+    /** Wavefront: the reverb level takes about this long (seconds) to get two thirds of the way to a new value. */
+    private static final double REVERB_GLIDE_SECONDS = 0.5;
+    private float reverbSend = -1f, reverbSendHF = -1f;
+    private long reverbSendAt = 0L;
+
+    /**
+     * Moves the reverb level towards the value just worked out, by an amount that depends on
+     * how much time has gone by. It is called once for every playing sound each tick; going
+     * by the clock means those calls together move it no further than one would.
+     */
+    private float[] glideReverbSend(float gain, float gainHF) {
+        long now = System.nanoTime();
+        if (reverbSend < 0f || now - reverbSendAt > 5_000_000_000L) {
+            // The first time, or after a long pause: nothing to glide from.
+            reverbSend = gain;
+            reverbSendHF = gainHF;
+        } else {
+            double seconds = (now - reverbSendAt) / 1e9;
+            float step = (float) (1.0 - Math.exp(-seconds / REVERB_GLIDE_SECONDS));
+            reverbSend += (gain - reverbSend) * step;
+            reverbSendHF += (gainHF - reverbSendHF) * step;
+        }
+        reverbSendAt = now;
+        return new float[]{reverbSend, reverbSendHF};
+    }
+
     public void applyReverbToSource(int sourceId) {
         try {
             // Get enhanced reverb data
@@ -189,8 +215,15 @@ public class OpenALEffectsHandler {
             float roomRolloff = lerp(1.0f, 0.0f, enclosureFactor) * (roomSize / Config.getInstance().roomRolloffSizeFactor);
             roomRolloff = clamp(roomRolloff, ReverbConstants.MIN_ROOM_ROLLOFF, ReverbConstants.MAX_ROOM_ROLLOFF);
 
-            float sendFilterGain = overallGain;
-            float sendFilterGainHF = gainHF * Config.getInstance().sendFilterHfReduction;
+            // Wavefront: how much of every sound goes into the reverb. It is worked out afresh from
+            // the listener's surroundings several times a second, and used as it came it jumped
+            // about whenever the listener moved: past a tree, over a ledge. Every sound's reverb
+            // then came and went with it, which was heard as rain stuttering and thunder
+            // crackling while walking. A real space's reverb changes gradually as you walk
+            // through it, so the level now glides to each new value over about a second.
+            float[] glided = glideReverbSend(overallGain, gainHF * Config.getInstance().sendFilterHfReduction);
+            float sendFilterGain = glided[0];
+            float sendFilterGainHF = glided[1];
 
             float echoDensity = lerp(1.0f, 0.4f, roomSize / Config.getInstance().densityRoomSizeFactor) * enclosureFactor;
             echoDensity = clamp(echoDensity, 0.1f, 1.0f);
