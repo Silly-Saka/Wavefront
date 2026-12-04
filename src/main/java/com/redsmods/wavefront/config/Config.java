@@ -76,6 +76,7 @@ public class Config {
         Config c = new Config();
         copyFields(chosen, c, true);
         copyFields(chosen, c, false);
+        c.qualityPreset = chosen.qualityPreset;
         c.raysCast = Math.min(chosen.raysCast, cap.raysCast);
         c.raysBounced = Math.min(chosen.raysBounced, cap.raysBounced);
         c.maxRayLength = Math.min(chosen.maxRayLength, cap.maxRayLength);
