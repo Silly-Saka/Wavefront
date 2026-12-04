@@ -202,6 +202,7 @@ public class RaycastingHelper {
 
     public static void playQueuedObjects() {
         ticksSinceWorld++;
+        decideWaitingBlasts();
 
         // Wavefront: a round's sounds start together, once every one of them has been worked out.
         // Sounds made on the same tick then share one timing reference, which is what makes two
@@ -538,21 +539,63 @@ public class RaycastingHelper {
      */
     private static void queueBlast(Level world, Vec3 playerPos, Vec3 sourcePos, SoundInstance originalSound, SoundInstance original,
                                    float fullVolume, float volume, float pitch, AcousticSolver.Solved solved) {
+        queueBlast(world, playerPos, sourcePos, originalSound, original, fullVolume, volume, pitch, solved, System.nanoTime(), false);
+    }
+
+    /** A bang whose recording is still being listened to. It is decided a moment later. */
+    private record WaitingBlast(Level world, Vec3 playerPos, Vec3 sourcePos, SoundInstance originalSound, SoundInstance original,
+                                float fullVolume, float volume, float pitch, AcousticSolver.Solved solved, long madeAt) {}
+
+    private static final Queue<WaitingBlast> waitingBlasts = new ConcurrentLinkedQueue<>();
+    /** How long a bang waits for its recording to be measured before the older rule of name and loudness decides. */
+    private static final long BLAST_WAIT_NANOS = 90_000_000L;
+
+    /** Called every tick: decides the bangs that were waiting for their recording to be measured. */
+    private static void decideWaitingBlasts() {
+        for (int n = waitingBlasts.size(); n > 0; n--) {
+            WaitingBlast w = waitingBlasts.poll();
+            if (w == null) break;
+            boolean lastTry = System.nanoTime() - w.madeAt > BLAST_WAIT_NANOS;
+            queueBlast(w.world, w.playerPos, w.sourcePos, w.originalSound, w.original, w.fullVolume, w.volume, w.pitch, w.solved, w.madeAt, lastTry);
+        }
+    }
+
+    /**
+     * @param madeAt  when the bang itself was handed over to be played (System.nanoTime)
+     * @param lastTry true if the recording's measurement has been waited for long enough
+     */
+    private static void queueBlast(Level world, Vec3 playerPos, Vec3 sourcePos, SoundInstance originalSound, SoundInstance original,
+                                   float fullVolume, float volume, float pitch, AcousticSolver.Solved solved, long madeAt, boolean lastTry) {
         try {
             Config cfg = Config.getInstance();
             if (!cfg.blastWave || !cfg.waveBass || cfg.blastStrength <= 0f || !cfg.soundDelay || !SoundClock.supported()) return;
             boolean brief = !(original instanceof TickableSoundInstance) && !original.isLooping() && !originalSound.getSound().shouldStream();
+            if (!brief) return;
             // How much of a bang it is: told by listening to the recording where that could be done, by name otherwise.
-            double bang = wavefront.acoustics.BlastWave.bang(wavefront.mc.Platform.soundName(original), fullVolume, brief,
-                    wavefront.mc.SoundMeasures.of(originalSound.getSound()));
+            wavefront.acoustics.SoundShape.Measure measure = wavefront.mc.SoundMeasures.of(originalSound.getSound());
+            if (measure == null && !lastTry && wavefront.mc.SoundMeasures.pending(originalSound.getSound())) {
+                // The first time this sound has ever been played, and its recording is still being
+                // listened to. The rumble only begins a tenth of a second after the bang, so
+                // there is time to wait for the answer.
+                waitingBlasts.add(new WaitingBlast(world, playerPos, sourcePos, originalSound, original, fullVolume, volume, pitch, solved, madeAt));
+                return;
+            }
+            double bang = wavefront.acoustics.BlastWave.bang(wavefront.mc.Platform.soundName(original), fullVolume, true, measure);
             if (bang <= 0.0) return;
+            // If the answer was waited for, the bang is already on its way: the copies start that much sooner.
+            double waited = Math.max(0.0, (System.nanoTime() - madeAt) / 1e9);
+            if (waited < 0.02) waited = 0.0;
             wavefront.acoustics.BassField field = wavefront.mc.BassLayer.fieldFor(world, playerPos);
             if (field == null) return;
             // The bang's own bass at the listener: what gets through the main filter, plus what the bass channel adds.
             double bass = Math.min(1.0, solved.gain * solved.gainLF + solved.bassSend);
             float[] copies = wavefront.acoustics.BlastWave.copies(field.late(sourcePos.x, sourcePos.y, sourcePos.z), bass, cfg.blastStrength * bang);
             int wanted = 0;
-            for (float level : copies) if (level > 0f) wanted++;
+            for (int k = 0; k < copies.length; k++) {
+                // A copy whose moment has already gone by is left out.
+                if (solved.seconds + wavefront.acoustics.WaveGrid.LATE_MIDDLES[k] - waited < 0.0) copies[k] = 0f;
+                if (copies[k] > 0f) wanted++;
+            }
             if (wanted == 0 || !wavefront.mc.Blast.claim(wanted)) return;
             for (int k = 0; k < copies.length; k++) {
                 if (copies[k] <= 0f) continue;
@@ -564,7 +607,7 @@ public class RaycastingHelper {
                 copy.setBandGains(0f, 1f, 1f, true); // nothing of it is heard directly: it is there for its bass alone
                 copy.setBassSend(copies[k], true);
                 copy.setSubtitleLook(0f, false); // and it gets no subtitle
-                copy.setDelaySeconds(solved.seconds + (float) wavefront.acoustics.WaveGrid.LATE_MIDDLES[k]);
+                copy.setDelaySeconds((float) (solved.seconds + wavefront.acoustics.WaveGrid.LATE_MIDDLES[k] - waited));
                 queueSound(copy);
             }
         } catch (Exception e) {
@@ -692,6 +735,7 @@ public class RaycastingHelper {
     /** Wavefront: drops sounds that were worked out but not yet started. */
     public static void forgetReadySounds() {
         soundsReady.clear();
+        waitingBlasts.clear();
     }
 
     private static void queueSound(SoundInstance newSound) {
@@ -1388,6 +1432,7 @@ public class RaycastingHelper {
         rayTasks = null;
         soundTasks = null;
         soundsReady.clear();
+        waitingBlasts.clear();
         isRaytracing.set(false);
         try {
             raycastExecutor.shutdown();

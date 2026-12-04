@@ -29,10 +29,11 @@ import java.util.concurrent.Executors;
  * {@link SoundShape}) rather than by its name.
  *
  * A file is opened and measured the first time one of its sounds is played, on a thread of its
- * own so the game never waits for it. That takes a few thousandths of a second, and the mod
- * holds every sound for longer than that while it works out walls and echoes, so the answer is
- * normally there by the time it is needed. The answers are also kept in a small file next to
- * the mod's settings, so from the second time the game is run they are there at once.
+ * own so the game never waits for it. That takes from a few thousandths of a second to about a
+ * tenth, most of all for the very first file. The rumble after a bang only begins a tenth of a
+ * second after the bang itself, so the mod can wait that long for the answer before deciding
+ * (see RaycastingHelper). The answers are also kept in a small file next to the mod's
+ * settings, so from the second time the game is run they are there at once.
  *
  * Some mods do not keep their sounds where the game looks for sound files (a gun mod that
  * reads them out of its own packs, say). Those cannot be opened here, and for them the mod
@@ -45,8 +46,11 @@ public final class SoundMeasures {
     private static final String KEPT_AS = "# Wavefront sound measurements, kind 1";
     /** A file measured as "cannot be opened". */
     private static final SoundShape.Measure UNREADABLE = new SoundShape.Measure(-1, 0, 0);
-    /** No more than this much of a recording is looked at (seconds). */
-    private static final int LONGEST = 10;
+    /**
+     * Only this much of the start of a recording is read (seconds). Whether it is a bang shows
+     * in its first moments, and reading all of a long recording takes several times as long.
+     */
+    private static final double LOOK = 1.5;
     private static final long SAVE_EVERY_NANOS = 15_000_000_000L;
 
     private static final Map<String, SoundShape.Measure> measured = new ConcurrentHashMap<>();
@@ -102,6 +106,12 @@ public final class SoundMeasures {
         return m == null || m == UNREADABLE || m.peak() < 0 ? null : m;
     }
 
+    /** True while this sound's recording is being listened to for the first time and no answer is to hand. */
+    public static boolean pending(Sound sound) {
+        String file = fileOf(sound);
+        return file != null && asked.contains(file) && !measured.containsKey(file) && !kept.containsKey(file);
+    }
+
     private static void measure(String file) {
         SoundShape.Measure m;
         try {
@@ -127,13 +137,14 @@ public final class SoundMeasures {
             /*try (com.mojang.blaze3d.audio.OggAudioStream stream = new com.mojang.blaze3d.audio.OggAudioStream(in)) {
             *///?}
                 javax.sound.sampled.AudioFormat format = stream.getFormat();
-                ByteBuffer recording = stream.readAll();
-                if (format.getSampleSizeInBits() != 16 || format.getChannels() < 1) return UNREADABLE;
+                int channels = format.getChannels(), rate = (int) format.getSampleRate();
+                if (format.getSampleSizeInBits() != 16 || channels < 1 || rate < 1000) return UNREADABLE;
+                int wanted = (int) (rate * LOOK) * channels;
+                ByteBuffer recording = stream.read(wanted * 2);
                 ShortBuffer shorts = recording.duplicate().order(format.isBigEndian() ? ByteOrder.BIG_ENDIAN : ByteOrder.LITTLE_ENDIAN).asShortBuffer();
-                int rate = (int) format.getSampleRate();
-                short[] samples = new short[Math.min(shorts.remaining(), rate * format.getChannels() * LONGEST)];
+                short[] samples = new short[Math.min(shorts.remaining(), wanted)];
                 shorts.get(samples);
-                return SoundShape.measure(samples, format.getChannels(), rate);
+                return SoundShape.measure(samples, channels, rate);
             }
         }
     }
