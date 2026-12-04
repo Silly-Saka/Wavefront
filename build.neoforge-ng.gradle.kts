@@ -11,10 +11,11 @@ val modId = property("mod.id").toString()
 val modVersion = property("mod.version").toString()
 val mcVersion = property("mod.mc_version").toString()
 val neoforgeVersion = property("deps.neoforge_version").toString()
-// Minecraft 1.20.2 runs on Java 17.
+// Minecraft 1.20.2 runs on Java 17, so the mod is compiled for Java 17. The build tool's own
+// helpers need Java 21 to run, though, so that is what the build itself uses.
 val modern = false
 val old = true
-val javaVersion = 17
+val javaVersion = 21
 // Forge and NeoForge are told about the same hooks, so they share one list of them.
 val hooksFile = "wavefront.neoforge.mixins.json"
 
@@ -57,6 +58,7 @@ java {
 }
 
 tasks.withType<JavaCompile>().configureEach {
+    options.release.set(17)
     // Show every mistake at once rather than the first hundred.
     options.compilerArgs.addAll(listOf("-Xmaxerrs", "1000"))
 }
