@@ -80,15 +80,29 @@ jobs:
             mkdir -p run/mods
             cp $(ls versions/${{ matrix.target }}/build/libs/*.jar | grep -v sources) run/mods/
             ls -l run/mods
-            launch() {
-              (xvfb-run -a -s "$SCREEN" timeout 300 $GAME start -u Tester --jvm-args "-Xmx2G -Dmixin.debug.export=true" "$REAL" > client.log 2>&1 || true)
-              pkill -f "mixin.debug.export" || true
-            }
+            echo "exec $GAME start -u Tester --jvm-args '-Xmx2G -Dmixin.debug.export=true' '$REAL'" > start-game.sh
           else
-            launch() {
-              (xvfb-run -a -s "$SCREEN" timeout 300 ./gradlew :${{ matrix.target }}:$RUN $ONLY --stacktrace > client.log 2>&1 || true)
-            }
+            echo "exec ./gradlew :${{ matrix.target }}:$RUN $ONLY --stacktrace" > start-game.sh
           fi
+          # The game is given five minutes. It is stopped sooner once the mod has reported in and
+          # the last of the hooks (the one that goes in when the first sound plays) is there.
+          launch() {
+            rm -f client.log
+            (xvfb-run -a -s "$SCREEN" timeout 300 bash start-game.sh > client.log 2>&1 || true) &
+            RUNNING=$!
+            for i in $(seq 1 100); do
+              sleep 3
+              if ! kill -0 $RUNNING 2>/dev/null; then break; fi
+              if grep -q "Wavefront: sound hooks ready" client.log 2>/dev/null \
+                 && grep -rqs "playAtScheduledTime" run/.mixin.out versions/${{ matrix.target }}/run/.mixin.out; then
+                echo "The mod has reported in and every hook is there; stopping the game"
+                sleep 5
+                break
+              fi
+            done
+            pkill -f "mixin.debug.export" || true
+            wait $RUNNING || true
+          }
           launch
           # NeoForge now and then trips over its own settings file the very first time it starts
           # in a new folder, before any mod is involved. The second start is then fine.
@@ -136,28 +150,55 @@ jobs:
 
       # The 1.20.1 Forge jar is also the one for Forge on Minecraft 1.20, and for NeoForge on 1.20.1
       # (NeoForge had only just split off from Forge then, and still ran Forge mods). So it is
-      # started in a real install of each of those as well.
+      # started in a real install of each of those as well. If one of them does not get going,
+      # it is started once more without the mod, to tell a fault in the mod from a game that
+      # cannot start on this machine at all.
       - name: The same jar where else it is meant to work
         if: matrix.target == '1.20.1-forge'
         run: |
           export LIBGL_ALWAYS_SOFTWARE=1
           export ALSOFT_DRIVERS=null
-          for OTHER in "forge:1.20-46.0.14" "neoforge:1.20.1"; do
+          # play <folder> <loader> <text that means "far enough">
+          play() {
+            GAME="portablemc --main-dir $PWD/real-game --work-dir $PWD/$1"
+            (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 300 $GAME start -u Tester --jvm-args "-Xmx2G -Dmixin.debug.export=true" "$2" > "$1.log" 2>&1 || true) &
+            RUNNING=$!
+            for i in $(seq 1 100); do
+              sleep 3
+              if ! kill -0 $RUNNING 2>/dev/null; then break; fi
+              if grep -q "$3" "$1.log" 2>/dev/null && { [ ! -d "$1/mods" ] || grep -rqs "playAtScheduledTime" "$1/.mixin.out"; }; then sleep 5; break; fi
+            done
+            pkill -f "mixin.debug.export" || true
+            wait $RUNNING || true
+          }
+          FAILED=""
+          for OTHER in "neoforge:1.20.1" "forge:1.20-46.0.14"; do
             DIR="run-$(echo "$OTHER" | tr ':' '-')"
-            mkdir -p "$DIR/mods"
+            mkdir -p "$DIR/mods" "$DIR-plain"
             cp run/mods/*.jar "$DIR/mods/"
             GAME="portablemc --main-dir $PWD/real-game --work-dir $PWD/$DIR"
             $GAME start --dry "$OTHER" || { echo "Installing the game failed; trying again in a minute"; sleep 60; $GAME start --dry "$OTHER"; }
-            (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 240 $GAME start -u Tester --jvm-args "-Xmx2G -Dmixin.debug.export=true" "$OTHER" > "$DIR.log" 2>&1 || true)
-            pkill -f "mixin.debug.export" || true
+            play "$DIR" "$OTHER" "Wavefront: sound hooks ready"
             echo "==== $OTHER: lines about the mod, sound and errors"
             grep -n -iE "wavefront|sound engine|openal|crash|exception|error|Launching target|ModLauncher running" "$DIR.log" | grep -v "ALSA lib\|libflite\|Narrator\|text2speech\|^[0-9]*:\s*at \|missing asset" | cut -c1-240 | head -40
-            if grep -iE "Mixin apply.*failed|InjectionError|InvalidInjectionException|MixinApplyError|Critical injection failure|MixinTransformerError" "$DIR.log"; then
-              echo "$OTHER: a hook failed to go in"; exit 1
+            if ! grep -qE "Sound engine started" "$DIR.log"; then
+              echo "==== $OTHER: the sound engine did not start. Last lines:"
+              tail -n 25 "$DIR.log" | cut -c1-300
+              echo "==== $OTHER: once more without the mod"
+              play "$DIR-plain" "$OTHER" "Sound engine started"
+              if ! grep -qE "Sound engine started" "$DIR-plain.log"; then
+                tail -n 15 "$DIR-plain.log" | cut -c1-300
+                echo "::warning::$OTHER does not start on the test machine even without the mod, so the jar could not be tested there"
+                continue
+              fi
+              echo "$OTHER starts without the mod but not with it"; FAILED="$FAILED $OTHER"; continue
             fi
-            grep -E "Sound engine started" "$DIR.log" || { echo "$OTHER: the sound engine did not start"; tail -n 30 "$DIR.log" | cut -c1-300; exit 1; }
-            grep -E "Wavefront: sound hooks ready; settings text loaded" "$DIR.log" || { echo "$OTHER: the mod's hooks or its settings text are missing"; exit 1; }
-            if grep -E "^\s+at (com\.redsmods\.wavefront|wavefront)\." "$DIR.log" | head -5 | grep .; then echo "$OTHER: the mod's own code threw an error"; exit 1; fi
-            test -n "$(find "$DIR/.mixin.out" -name "*.class" 2>/dev/null | head -1)" || { echo "$OTHER: the game wrote out no changed classes"; exit 1; }
+            if grep -iE "Mixin apply.*failed|InjectionError|InvalidInjectionException|MixinApplyError|Critical injection failure|MixinTransformerError" "$DIR.log"; then
+              echo "$OTHER: a hook failed to go in"; FAILED="$FAILED $OTHER"; continue
+            fi
+            grep -E "Wavefront: sound hooks ready; settings text loaded" "$DIR.log" || { echo "$OTHER: the mod's hooks or its settings text are missing"; FAILED="$FAILED $OTHER"; continue; }
+            if grep -E "^\s+at (com\.redsmods\.wavefront|wavefront)\." "$DIR.log" | head -5 | grep .; then echo "$OTHER: the mod's own code threw an error"; FAILED="$FAILED $OTHER"; continue; fi
+            grep -rqs "playAtScheduledTime" "$DIR/.mixin.out" || { echo "$OTHER: the hook that goes in when the first sound plays is missing"; FAILED="$FAILED $OTHER"; continue; }
             echo "$OTHER: the mod loaded, its hooks went in and the sound engine started"
           done
+          test -z "$FAILED" || { echo "Failed on:$FAILED"; exit 1; }

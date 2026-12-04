@@ -60,10 +60,18 @@ fletchingTable {
 }
 
 repositories {
-    maven("https://maven.terraformersmc.com") // Mod Menu
     maven("https://maven.nucleoid.xyz/") // Placeholder API, which Mod Menu asks for
     maven("https://api.modrinth.com/maven") // Modrinth
-    maven("https://maven.maxhenkel.de/repository/public") // Simple Voice Chat API
+    // Mod Menu and the voice chat API are each only looked for where they live. Asking every
+    // download site for everything got builds turned away when many ran at once.
+    exclusiveContent {
+        forRepository { maven("https://maven.terraformersmc.com") }
+        filter { includeGroup("com.terraformersmc") }
+    }
+    exclusiveContent {
+        forRepository { maven("https://maven.maxhenkel.de/repository/public") }
+        filter { includeGroup("de.maxhenkel.voicechat") }
+    }
 }
 
 dependencies {

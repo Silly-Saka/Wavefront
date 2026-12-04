@@ -1,13 +1,15 @@
 pluginManagement {
 	repositories {
+		// Stonecutter is looked for where it lives before anywhere else. Asking the big download
+		// sites for it first got builds turned away when many ran at once.
+		maven("https://maven.kikugie.dev/releases") { content { includeGroupByRegex("dev\\.kikugie.*") } }
+		maven("https://maven.kikugie.dev/snapshots") { content { includeGroupByRegex("dev\\.kikugie.*") } }
 		mavenCentral()
 		gradlePluginPortal()
 		maven("https://maven.fabricmc.net")
 		maven("https://maven.neoforged.net/releases")
 		maven("https://maven.minecraftforge.net")
 		maven("https://maven.architectury.dev")
-		maven("https://maven.kikugie.dev/snapshots")
-		maven("https://maven.kikugie.dev/releases")
 		maven("https://repo.polyfrost.cc/releases")
 		maven("https://maven.ryanhcode.dev/releases")
 	}

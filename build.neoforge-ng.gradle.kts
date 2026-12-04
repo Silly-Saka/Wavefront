@@ -40,7 +40,12 @@ runs {
 repositories {
     mavenCentral()
     maven("https://maven.neoforged.net/releases")
-    maven("https://maven.maxhenkel.de/repository/public") // Simple Voice Chat API
+    // The voice chat API is only looked for where it lives. Asking every download site for
+    // everything got builds turned away when many ran at once.
+    exclusiveContent {
+        forRepository { maven("https://maven.maxhenkel.de/repository/public") }
+        filter { includeGroup("de.maxhenkel.voicechat") }
+    }
 }
 
 dependencies {
