@@ -27,7 +27,7 @@ The goal is to make Minecraft's audio behave a bit more like real sound.
 
 The JAR's file name ends with the version and the mod loader, for example `wavefront-0.1.0+1.21.1-fabric.jar`. Pick the one that matches your game.
 
-Forge never made a version for Minecraft 1.20.5. NeoForge only became its own mod loader after 1.20.1, so on 1.20 and 1.20.1 it runs Forge mods: use the `1.20.1` Forge JAR there.
+Forge never made a version for Minecraft 1.20.5. NeoForge only became its own mod loader after 1.20.1, so on 1.20.1 it runs Forge mods: use the `1.20.1` Forge JAR there.
 
 Sound dots and the two debug views need Minecraft 1.21.11 or newer. Older versions have no built-in way to draw them, so those settings are left out of the settings screen there.
 
@@ -84,6 +84,8 @@ Some calculations are approximations, and performance hasn't been thoroughly tes
 Only the 26.3 Fabric version has actually been played. The other forty JARs have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and finds its settings text. That test can't tell whether anything sounds right, and it never opens the settings screen.
 
 Where one JAR covers several Minecraft versions, the test runs on the newest of them. So the `1.21.8` JAR is tested on 1.21.8, not on 1.21.6 or 1.21.7.
+
+Two cases could not be tested at all, because the game would not start on the test machine there even without the mod: Forge on Minecraft 1.20 (as opposed to 1.20.1), and NeoForge on 1.20.1. The `1.20.1` Forge JAR is built to run on both, but nothing has confirmed it.
 
 Expect bugs, odd audio behaviour, and changes between versions.
 
