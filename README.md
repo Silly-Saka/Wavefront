@@ -48,7 +48,7 @@ YetAnotherConfigLib is no longer needed on any of them.
 - **Sound occlusion** — Walls muffle sounds based on their materials and thickness. Stone, wood, wool, and other blocks affect sound differently.
 - **Sound diffraction** — Sound can travel around corners and through openings instead of being completely blocked.
 - **Better bass** — Low frequencies behave differently from higher frequencies. Sounds behind walls can still have a noticeable thump.
-- **Blast wave** — A loud bang between walls rolls in: its low rumble keeps arriving for about half a second after the bang itself. In the open it doesn't.
+- **Blast wave** — A loud bang between walls rolls in: its low rumble keeps arriving for about half a second after the bang itself. In the open it doesn't. The mod tells a bang by listening to the sound (sudden, bassy, played to carry far) rather than by its name, so bangs from other mods count too.
 - **Speed of sound** — Distant sounds take time to reach you.
 - **Doppler effect** — Moving sounds can change pitch depending on their movement relative to the player.
 - **Echoes** — Large surfaces can reflect sound, including music and looping sounds.
