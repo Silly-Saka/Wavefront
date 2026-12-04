@@ -89,7 +89,12 @@ public class WavefrontMod /*? if fabric {*/ implements ModInitializer /*?}*/ {
     *///?}
 
     //? if forge && <1.21 {
-    /*public WavefrontMod() {
+    /*// Newer builds of Forge for these versions warn that this way of starting a mod is on its
+    // way out, in favour of the way used above for 1.21. It is kept on purpose: the older way
+    // is the only one that also works on the earlier Forge builds many modpacks still use, and
+    // it still works on the newest. Hence no warning asked for here.
+    @SuppressWarnings("removal")
+    public WavefrontMod() {
         // Forge would start this on a server with no player and no sound, too. Nothing to do there.
         if (FMLEnvironment.dist != Dist.CLIENT) return;
         Config.CONFIG.load();
