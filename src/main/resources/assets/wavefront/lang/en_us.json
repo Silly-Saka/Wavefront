@@ -40,6 +40,8 @@
       },
       "more": "Show details",
       "less": "Hide details",
+      "singleplayer_only": "Singleplayer only",
+      "singleplayer_only.tip": "This only works in singleplayer.\\n\\nIt draws through walls, so on a server or in a world opened to LAN it would show things other players cannot see. That would be an unfair advantage, so it is switched off here. Your setting is kept and works again in a singleplayer world.",
       "on": "ON",
       "off": "OFF",
       "done": "Done",

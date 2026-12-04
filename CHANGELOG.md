@@ -6,7 +6,7 @@ number (0.1.1, 0.1.2), new features raise the middle one (0.2.0).
 
 ## 0.1.1 (not released yet)
 
-Nothing yet.
+- Show Sound Paths and Show Bass Field are greyed out while on a server or in a world opened to LAN, and hovering them says why. Before, they could be switched on there and simply did nothing.
 
 ## 0.1.0
 

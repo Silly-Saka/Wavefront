@@ -284,6 +284,11 @@ public class WavefrontScreen extends Screen {
         return Config.stored().qualityPreset != QualityPreset.CUSTOM && !Config.isPersonal(s.name);
     }
 
+    /** The two tools that draw through walls, which only work in singleplayer. */
+    private static boolean singleplayerOnly(Setting s) {
+        return s.name.equals("showSoundPaths") || s.name.equals("showBassField");
+    }
+
     private Tooltip tip(Setting s) {
         return Tooltip.create(Component.translatable(CFG + s.name + ".description"));
     }
@@ -298,6 +303,13 @@ public class WavefrontScreen extends Screen {
         switch (s.kind) {
             case BOOL -> {
                 boolean on = Boolean.TRUE.equals(value);
+                if (singleplayerOnly(s) && wavefront.mc.Visualiser.blockedHere()) {
+                    // Greyed out, and hovering says why. The stored value is left alone.
+                    Button off = Button.builder(named(s, Component.translatable(UI + "singleplayer_only")), b -> {})
+                            .bounds(x, y, w, CONTROL_H).tooltip(Tooltip.create(Component.translatable(UI + "singleplayer_only.tip"))).build();
+                    off.active = false;
+                    return off;
+                }
                 return Button.builder(named(s, onOff(on)), b -> change(s, !on)).bounds(x, y, w, CONTROL_H).tooltip(tip(s)).build();
             }
             case ENUM -> {

@@ -42,6 +42,15 @@ public final class Visualiser {
         return client.hasSingleplayerServer() && client.getSingleplayerServer() != null && !client.getSingleplayerServer().isPublished();
     }
 
+    /**
+     * True while the player is in a world where the two "show" tools are switched off: a server,
+     * or a singleplayer world opened to LAN. False in the main menu, where there is no world yet.
+     * The settings screen uses this to grey the two switches out and say why.
+     */
+    public static boolean blockedHere() {
+        return Draw.AVAILABLE && Minecraft.getInstance().level != null && !allowedHere();
+    }
+
     /** True if the solver should keep a note of each sound's paths. */
     public static boolean wantsPaths() {
         return Config.getInstance().showSoundPaths && allowed;
