@@ -21,11 +21,19 @@ import wavefront.mc.Subtitles;
  */
 @Mixin(SubtitleOverlay.class)
 public abstract class SubtitleOverlayMixin {
-    /** When a subtitle is about to be added: it may be held back, changed or dropped. */
+    // When a subtitle is about to be added: it may be held back, changed or dropped. From
+    // Minecraft 1.20.3 on the game also says how far the sound carries.
+    //? if >=1.20.3 {
     @Inject(method = "onPlaySound", at = @At("HEAD"), cancellable = true, require = 0)
     private void wavefront$subtitleArrives(SoundInstance sound, WeighedSoundEvents soundSet, float range, CallbackInfo ci) {
         if (Subtitles.intercept((SoundEventListener) (Object) this, sound, soundSet, range)) ci.cancel();
     }
+    //?} else {
+    /*@Inject(method = "onPlaySound", at = @At("HEAD"), cancellable = true, require = 0)
+    private void wavefront$subtitleArrives(SoundInstance sound, WeighedSoundEvents soundSet, CallbackInfo ci) {
+        if (Subtitles.intercept((SoundEventListener) (Object) this, sound, soundSet, 16f)) ci.cancel();
+    }
+    *///?}
 
     // When a subtitle's words are drawn: the colour may be greyed or tinted. The game renamed
     // this drawing call twice, hence the three versions.

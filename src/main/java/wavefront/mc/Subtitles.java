@@ -296,7 +296,11 @@ public final class Subtitles {
             known.lastSaid = now;
             passing = true;
             try {
+                //? if >=1.20.3 {
                 overlay.onPlaySound(s, set, known.range);
+                //?} else {
+                /*overlay.onPlaySound(s, set);
+                *///?}
             } finally {
                 passing = false;
             }

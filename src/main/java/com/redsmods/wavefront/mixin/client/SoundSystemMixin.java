@@ -300,6 +300,8 @@ public abstract class SoundSystemMixin {
         }
     }
 
+    // The game only has this second way of shutting the sound engine down from Minecraft 1.20.3 on.
+    //? if >=1.20.3 {
     @Inject(method = "emergencyShutdown()V", at = @At("HEAD"))
     private void onAudioEmergencyShutdown(CallbackInfo ci) {
         try {
@@ -313,6 +315,7 @@ public abstract class SoundSystemMixin {
             System.err.println("[Wavefront] Error during RaycastingHelper.shutdown() on emergencyShutdown(): " + t);
         }
     }
+    //?}
 
     @Inject(method = "loadLibrary()V", at = @At("TAIL"))
     private void onAudioEngineStart(CallbackInfo ci) {

@@ -573,7 +573,7 @@ public class RaycastingHelper {
     private static String physicsDebugLine(SoundInstance original, AcousticSolver.Solved solved) {
         return String.format("%s  gain %.2f  bass %.2f +%.2f%s  treble %.2f  path %.1f  delay %.0f ms%s", wavefront.mc.Platform.soundName(original),
                 solved.gain, solved.gainLF, solved.bassSend, (solved.waveBass ? String.format(" (wave, %.0f ms)", wavefront.mc.BassLayer.lastMillis) : "") + (solved.throughBlocks ? " (through blocks)" : ""),
-                solved.gainHF, solved.pathLength, solved.seconds * 1000f, SoundClock.supported() ? "" : " (no exact timing)");
+                solved.gainHF, solved.pathLength, solved.seconds * 1000f, SoundClock.exact() ? "" : " (timed by timer)");
     }
 
     /**

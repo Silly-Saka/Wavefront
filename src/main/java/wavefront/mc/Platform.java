@@ -79,10 +79,12 @@ public final class Platform {
      * Writes one line to the game's log once the sound engine is up, saying whether the mod's
      * own text (the names and tooltips in the settings screen) was found. If it was not, the
      * settings screen would show code names instead of words, so this is worth knowing early.
+     * It also says how sounds are being timed on this machine (see {@link SoundClock}).
      */
     public static void reportStartUp() {
         boolean text = net.minecraft.locale.Language.getInstance().has("wavefront.screen.title");
-        com.redsmods.wavefront.WavefrontMod.DEBUG_LOGGER.info("Wavefront: sound hooks ready; settings text {}", text ? "loaded" : "NOT FOUND");
+        com.redsmods.wavefront.WavefrontMod.DEBUG_LOGGER.info("Wavefront: sound hooks ready; settings text {}; sound timing {}",
+                text ? "loaded" : "NOT FOUND", SoundClock.describe());
     }
 
     /** The picture the game uses for this block's breaking particles: in practice, its main texture. */
