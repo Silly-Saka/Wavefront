@@ -6,7 +6,7 @@ Wavefront expands on Sound Physics Perfected's ray-traced audio system with more
 
 The goal is to make Minecraft's audio behave a bit more like real sound.
 
-**Available for Minecraft 1.21 through 26.3, on Fabric, NeoForge, and Forge.**
+**Available for Minecraft 1.20 through 26.3, on Fabric, NeoForge, and Forge.**
 
 | Your Minecraft version | JAR to use | Fabric | NeoForge | Forge |
 | --- | --- | --- | --- | --- |
@@ -20,10 +20,20 @@ The goal is to make Minecraft's audio behave a bit more like real sound.
 | 1.21.4 | `1.21.4` | Yes | Yes | Yes |
 | 1.21.2, 1.21.3 | `1.21.3` | Yes | Yes | 1.21.3 only |
 | 1.21, 1.21.1 | `1.21.1` | Yes | Yes | 1.21.1 only |
+| 1.20.5, 1.20.6 | `1.20.6` | Yes | Yes | 1.20.6 only |
+| 1.20.3, 1.20.4 | `1.20.4` | Yes | Yes | Yes |
+| 1.20.2 | `1.20.2` | Yes | Yes | Yes |
+| 1.20, 1.20.1 | `1.20.1` | Yes | Use the Forge JAR | Yes |
 
 The JAR's file name ends with the version and the mod loader, for example `wavefront-0.1.0+1.21.1-fabric.jar`. Pick the one that matches your game.
 
-Sound dots and the two debug views need Minecraft 1.21.11 or newer. Older versions have no built-in way to draw them, so those settings are left out of the settings screen there. Everything else is the same on every version.
+Forge never made a version for Minecraft 1.20.5. NeoForge only became its own mod loader after 1.20.1, so on 1.20 and 1.20.1 it runs Forge mods: use the `1.20.1` Forge JAR there.
+
+Sound dots and the two debug views need Minecraft 1.21.11 or newer. Older versions have no built-in way to draw them, so those settings are left out of the settings screen there.
+
+On Minecraft 1.20 to 1.20.4 the game's audio library is too old to start a sound at an exact moment, so Wavefront times sounds itself there. The speed-of-sound delay, echoes and the blast wave all still work, but they are accurate to a few hundredths of a second rather than exact. That is fine for an echo. It isn't enough for the interference between two identical sounds (where they partly cancel each other out), so that effect isn't accurate on those versions.
+
+Everything else is the same on every version.
 
 Wavefront is client-side only and doesn't need to be installed on a server.
 
@@ -71,7 +81,7 @@ Wavefront is still experimental. Version 0.1.0 was the first release. It contain
 
 Some calculations are approximations, and performance hasn't been thoroughly tested yet. The Realism and Overkill presets may be expensive depending on the situation.
 
-Only the 26.3 Fabric version has actually been played. The other twenty-nine JARs have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and finds its settings text. That test can't tell whether anything sounds right, and it never opens the settings screen.
+Only the 26.3 Fabric version has actually been played. The other forty JARs have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and finds its settings text. That test can't tell whether anything sounds right, and it never opens the settings screen.
 
 Where one JAR covers several Minecraft versions, the test runs on the newest of them. So the `1.21.8` JAR is tested on 1.21.8, not on 1.21.6 or 1.21.7.
 
@@ -79,7 +89,7 @@ Expect bugs, odd audio behaviour, and changes between versions.
 
 ## Building
 
-You'll need an internet connection for Gradle to download the required dependencies, and a JDK: JDK 25 for the Minecraft 26 versions, and both JDK 21 and JDK 25 for the Minecraft 1.21 versions (Gradle itself runs on 25, the 1.21 code is compiled with 21).
+You'll need an internet connection for Gradle to download the required dependencies, and a JDK: JDK 25 for the Minecraft 26 versions, and JDK 25 plus an older one for the rest (Gradle itself runs on 25): JDK 21 for Minecraft 1.20.5 to 1.21.11, JDK 17 for 1.20 to 1.20.4. The Forge builds for 1.20 to 1.20.4 also ask for JDK 8.
 
 Clone the repository:
 
@@ -120,7 +130,7 @@ The acoustics code is mostly separated from Minecraft, so some calculations can 
 
 The repository includes self-tests for material values, diffraction, sound propagation, bass simulation, and sound through blocks.
 
-GitHub also launches the game once for every version and mod loader after each change, to catch anything that stops the mod from loading. The Fabric JARs for Minecraft 1.21 are launched the way a player would have them: the real game with the finished JAR in its mods folder.
+GitHub also launches the game once for every version and mod loader after each change, to catch anything that stops the mod from loading. The Fabric JARs for Minecraft 1.20 and 1.21, and the Forge JARs for 1.20 to 1.20.4, are launched the way a player would have them: the real game with the finished JAR in its mods folder.
 
 Research notes and acoustic material data are available in `docs/research/`.
 

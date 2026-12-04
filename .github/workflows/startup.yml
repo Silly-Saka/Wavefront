@@ -133,3 +133,31 @@ jobs:
           need 'invoke.*wavefront\$subtitleArrives' "the subtitle timing hook (SubtitleOverlayMixin)"
           need 'invoke.*wavefront\$subtitleColour' "the subtitle colour hook (SubtitleOverlayMixin)"
           echo "All hooks went in, the sound engine started, and the language file loaded"
+
+      # The 1.20.1 Forge jar is also the one for Forge on Minecraft 1.20, and for NeoForge on 1.20.1
+      # (NeoForge had only just split off from Forge then, and still ran Forge mods). So it is
+      # started in a real install of each of those as well.
+      - name: The same jar where else it is meant to work
+        if: matrix.target == '1.20.1-forge'
+        run: |
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export ALSOFT_DRIVERS=null
+          for OTHER in "forge:1.20-46.0.14" "neoforge:1.20.1"; do
+            DIR="run-$(echo "$OTHER" | tr ':' '-')"
+            mkdir -p "$DIR/mods"
+            cp run/mods/*.jar "$DIR/mods/"
+            GAME="portablemc --main-dir $PWD/real-game --work-dir $PWD/$DIR"
+            $GAME start --dry "$OTHER" || { echo "Installing the game failed; trying again in a minute"; sleep 60; $GAME start --dry "$OTHER"; }
+            (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 240 $GAME start -u Tester --jvm-args "-Xmx2G -Dmixin.debug.export=true" "$OTHER" > "$DIR.log" 2>&1 || true)
+            pkill -f "mixin.debug.export" || true
+            echo "==== $OTHER: lines about the mod, sound and errors"
+            grep -n -iE "wavefront|sound engine|openal|crash|exception|error|Launching target|ModLauncher running" "$DIR.log" | grep -v "ALSA lib\|libflite\|Narrator\|text2speech\|^[0-9]*:\s*at \|missing asset" | cut -c1-240 | head -40
+            if grep -iE "Mixin apply.*failed|InjectionError|InvalidInjectionException|MixinApplyError|Critical injection failure|MixinTransformerError" "$DIR.log"; then
+              echo "$OTHER: a hook failed to go in"; exit 1
+            fi
+            grep -E "Sound engine started" "$DIR.log" || { echo "$OTHER: the sound engine did not start"; tail -n 30 "$DIR.log" | cut -c1-300; exit 1; }
+            grep -E "Wavefront: sound hooks ready; settings text loaded" "$DIR.log" || { echo "$OTHER: the mod's hooks or its settings text are missing"; exit 1; }
+            if grep -E "^\s+at (com\.redsmods\.wavefront|wavefront)\." "$DIR.log" | head -5 | grep .; then echo "$OTHER: the mod's own code threw an error"; exit 1; fi
+            test -n "$(find "$DIR/.mixin.out" -name "*.class" 2>/dev/null | head -1)" || { echo "$OTHER: the game wrote out no changed classes"; exit 1; }
+            echo "$OTHER: the mod loaded, its hooks went in and the sound engine started"
+          done

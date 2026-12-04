@@ -5,6 +5,9 @@ used again: the next update, however small, goes under the next number (0.1.1, 0
 
 ## 0.1.1 (not released yet)
 
+- Now also for Minecraft 1.20 to 1.20.6, on Fabric, NeoForge and Forge: eleven more JARs, forty-one in all. On 1.20 and 1.20.1 the Forge JAR is the one for NeoForge too, because NeoForge only split off from Forge after that. Forge never made a version for 1.20.5.
+- On Minecraft 1.20 to 1.20.4 the game's audio library cannot start a sound at an exact moment, so the mod waits and starts it itself. The speed-of-sound delay, echoes and the blast wave work there, accurate to a few hundredths of a second. Interference between two identical sounds needs exact timing, so it is not accurate on those versions.
+- The same fallback now covers unusual audio set-ups on newer versions. Before, those lost the delay, the echoes and the blast wave altogether.
 - Blast Wave (on by default, needs Bass Waves): a loud bang between walls now rolls in. The bass simulation works out how much of the bang's low rumble keeps arriving in the half second after it, and the mod adds that as up to four bass-only repeats. Open ground gets none, and neither does a long straight tunnel with open ends. Applies to explosions, thunder, firework blasts and any other short sound played very loud. Has a strength setting. At most eight repeats play at once.
 - Show Timings: one line above the hotbar, once a second, saying what the mod costs: time on the game's own thread, sounds worked out and how long each took, the last bass run, background processor use, frame rate.
 - Automatic Quality (on in Performance and Balanced, off in Realism and Overkill): when the mod itself is getting in the way of the game, it steps down to no heavier than Balanced, then no heavier than Performance, and steps back up when things calm down. A low frame rate with another cause does not trigger it. Saved settings are never changed.
