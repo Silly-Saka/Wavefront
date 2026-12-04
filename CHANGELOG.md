@@ -1,10 +1,9 @@
 # Changelog
 
 Each released version has its own heading. Once a version has been uploaded, its number is never
-used again: the next change, however small, goes under a new number. Small fixes raise the last
-number (0.1.1, 0.1.2), new features raise the middle one (0.2.0).
+used again: the next update, however small, goes under the next number (0.1.1, 0.1.2, 0.1.3).
 
-## 0.2.0 (not released yet)
+## 0.1.1 (not released yet)
 
 - Blast Wave (on by default, needs Bass Waves): a loud bang between walls now rolls in. The bass simulation works out how much of the bang's low rumble keeps arriving in the half second after it, and the mod adds that as up to four bass-only repeats. Open ground gets none, and neither does a long straight tunnel with open ends. Applies to explosions, thunder, firework blasts and any other short sound played very loud. Has a strength setting. At most eight repeats play at once.
 - Show Timings: one line above the hotbar, once a second, saying what the mod costs: time on the game's own thread, sounds worked out and how long each took, the last bass run, background processor use, frame rate.
