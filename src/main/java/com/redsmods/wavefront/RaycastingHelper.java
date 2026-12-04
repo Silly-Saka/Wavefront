@@ -471,9 +471,14 @@ public class RaycastingHelper {
     private static void playWithPhysics(Minecraft client, AveragedSoundData avgData, Vec3 playerPos,
                                         float volume, float pitch, Level world, Player player) {
         SoundInstance originalSound = avgData.soundEntity.sound;
-        Vec3 sourcePos = originalSound instanceof RedTickableInstance
+        Vec3 madeAt = originalSound instanceof RedTickableInstance
                 ? ((RedTickableInstance) originalSound).getOriginalPosition()
                 : avgData.soundEntity.position;
+        // Wavefront: weather is not made where the game puts it. Rain is heard from the top of the
+        // block it lands on, not from inside it, and thunder from up the bolt, not from the ground.
+        Vec3 sourcePos = originalSound.getSource() == net.minecraft.sounds.SoundSource.WEATHER
+                ? AcousticSolver.weatherLeavesFrom(world, player, playerPos, madeAt, wavefront.acoustics.Earshot.heardEverywhere(volume))
+                : madeAt;
 
         long deadline = roundDeadline;
         double coupling = wavefront.acoustics.StructureBorne.coupling(wavefront.mc.Platform.soundName(originalSound));
@@ -525,7 +530,8 @@ public class RaycastingHelper {
 
         queueSound(newSound);
         if (!lateInRound) queueEchoes(world, player, playerPos, sourcePos, originalSound, original, newSound, echoVolume, pitch);
-        queueBlast(world, playerPos, sourcePos, originalSound, original, echoVolume, volume, pitch, solved);
+        // (The blast wave goes by where the bang was made: thunder's rumble in a cave comes from where the bolt hit.)
+        queueBlast(world, playerPos, madeAt, originalSound, original, echoVolume, volume, pitch, solved);
     }
 
     /**

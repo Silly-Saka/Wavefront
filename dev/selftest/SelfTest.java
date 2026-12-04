@@ -492,6 +492,7 @@ public class SelfTest {
         waveChecks();
         blastChecks();
         earshotChecks();
+        rainChecks();
         autoQualityChecks();
         structureChecks(db);
         extraChecks();
@@ -765,6 +766,36 @@ public class SelfTest {
     }
 
     /** The blast wave: nothing in the open, a rolling tail between walls, and never more than the caps allow. */
+    /**
+     * Why rain is moved to the top of the block it lands on. Flat ground, ears 1.62 above it,
+     * and the 441 spots within 10 blocks sideways that the game picks rain sounds from.
+     */
+    static void rainChecks() {
+        int blockedAsPlaced = 0, blockedOnTop = 0, spots = 0;
+        for (int dx = -10; dx <= 10; dx++) {
+            for (int dz = -10; dz <= 10; dz++) {
+                spots++;
+                int ownX = dx, ownZ = dz;
+                int[] inTheWay = {0};
+                // As the game places it: the centre of the ground block, which is its own block and does not count.
+                VoxelLine.walk(0.5, 1.62, 0.5, dx + 0.5, -0.5, dz + 0.5, 200, (x, y, z) -> {
+                    if (y < 0 && !(x == ownX && y == -1 && z == ownZ)) inTheWay[0]++;
+                    return true;
+                });
+                if (inTheWay[0] > 0) blockedAsPlaced++;
+                inTheWay[0] = 0;
+                VoxelLine.walk(0.5, 1.62, 0.5, dx + 0.5, 0.05, dz + 0.5, 200, (x, y, z) -> {
+                    if (y < 0) inTheWay[0]++;
+                    return true;
+                });
+                if (inTheWay[0] > 0) blockedOnTop++;
+            }
+        }
+        check("rain: placed inside the ground, most of it has earth between it and the ears", blockedAsPlaced > spots * 9 / 10,
+                blockedAsPlaced + " of " + spots);
+        check("rain: placed on top of the ground, none of it has", blockedOnTop == 0, blockedOnTop + " of " + spots);
+    }
+
     static void earshotChecks() {
         check("earshot: rain 30 blocks overhead cannot be heard", Earshot.outOf(30, 0.2f, 16), "");
         check("earshot: rain 12 blocks away can", !Earshot.outOf(12, 0.2f, 16), "");

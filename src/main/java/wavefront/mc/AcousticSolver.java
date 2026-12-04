@@ -471,6 +471,60 @@ public final class AcousticSolver {
         return medium == null ? Medium.AIR.speed : medium.speed;
     }
 
+    /** How far above a lightning strike the thunder may be placed, in blocks, and in what steps it is tried. */
+    private static final int THUNDER_HIGHEST = 96, THUNDER_STEP = 16;
+
+    /**
+     * Where a weather sound really leaves from, which is not where the game puts it.
+     *
+     * Rain: the game places each rain sound at the centre of the block the rain lands on, which
+     * is inside the ground. From there nearly every rain sound has one to four blocks of earth
+     * between it and the listener's ears (on flat ground, 416 of the 441 spots the game picks
+     * from), so it was muffled or had to be bent round an edge that is not there. Rain is heard
+     * from where it lands: the top of that block. The one case left alone is the game's own
+     * "rain overhead" sound, which it plays when the listener is under cover and the rain is
+     * landing higher up; that sound already stands for rain heard through a roof.
+     *
+     * Thunder: the game places it where the lightning hits the ground, often more than a
+     * hundred blocks off. A straight line to that spot runs along the ground, through every
+     * hill and tree on the way, so thunder was muffled or silent. Thunder comes from the whole
+     * length of the bolt, up into the sky. It is placed at the lowest point on the bolt that
+     * the listener has a clear line to, or high up if there is none (indoors, underground).
+     *
+     * @param everywhere true for a sound the game plays to be heard from any distance, which among weather sounds is thunder
+     */
+    public static Vec3 weatherLeavesFrom(Level level, Player player, Vec3 listener, Vec3 source, boolean everywhere) {
+        try {
+            if (everywhere) {
+                for (int up = 0; up <= THUNDER_HIGHEST; up += THUNDER_STEP) {
+                    Vec3 at = new Vec3(source.x, source.y + Math.max(up, 1.5), source.z);
+                    BlockHitResult hit = level.clip(new ClipContext(listener, at, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                    if (hit.getType() == HitResult.Type.MISS) return at;
+                }
+                return new Vec3(source.x, source.y + THUNDER_HIGHEST, source.z);
+            }
+            BlockPos cell = BlockPos.containing(source);
+            BlockState state = level.getBlockState(cell);
+            VoxelShape shape = state.getCollisionShape(level, cell);
+            boolean water = !state.getFluidState().isEmpty();
+            if (shape.isEmpty() && !water) return source; // already in the open
+            BlockPos above = cell.above();
+            BlockState over = level.getBlockState(above);
+            if (!over.getFluidState().isEmpty() || !over.getCollisionShape(level, above).isEmpty()) return source; // nothing open above it
+            // The game's own test for "the rain is overhead and the listener is under cover".
+            int ears = (int) Math.floor(listener.y);
+            BlockPos listenerCell = BlockPos.containing(listener);
+            if (cell.getY() > ears + 1
+                    && level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, listenerCell).getY() > ears) {
+                return source;
+            }
+            double top = cell.getY() + (shape.isEmpty() ? 1.0 : shape.max(Direction.Axis.Y));
+            return new Vec3(source.x, top + 0.05, source.z);
+        } catch (Throwable t) {
+            return source; // a part of the world that is not loaded: the sound stays where the game put it
+        }
+    }
+
     /**
      * The block a sound starts inside, which must not count as a wall in front of it: a piston,
      * a door or a note block sounds from the centre of its own block.
