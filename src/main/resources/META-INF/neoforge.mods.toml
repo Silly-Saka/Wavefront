@@ -12,7 +12,8 @@ credits = "Built on Sound Physics Perfected by RedLife, with contributions from 
 description = "${description}"
 ${icon_key} = "assets/${id}/icon.png"
 
-${hooks}
+[[mixins]]
+config = "wavefront.neoforge.mixins.json"
 
 [[dependencies.${id}]]
 modId = "neoforge"

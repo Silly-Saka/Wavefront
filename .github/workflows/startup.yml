@@ -49,11 +49,14 @@ jobs:
         run: |
           chmod +x gradlew
           ONLY="-Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64"
-          # Fabric on Minecraft 1.20 and 1.21 is launched as a player would have it: the real game with the
-          # finished jar in it. That is the only way to see the jar's translated names are right.
+          # Fabric on Minecraft 1.20 and 1.21, and Forge up to 1.20.4, run the game with scrambled
+          # names. Those are launched as a player would have them: the real game with the finished
+          # jar in it, which is the only way to see the jar's translated names are right.
           # Everything else is launched from the build, which for those is the same thing.
+          REAL=""
           case "${{ matrix.target }}" in
             1.2*-fabric) RUN=prodClient; PREPARE=remapJar ;;
+            1.20.1-forge|1.20.2-forge|1.20.4-forge) REAL="forge:$(grep '^deps.forge_version=' versions/${{ matrix.target }}/gradle.properties | cut -d= -f2)"; PREPARE=build ;;
             *) RUN=runClient; PREPARE=compileJava ;;
           esac
           # A download now and then times out when many of these run at once, hence the second try.
@@ -65,9 +68,27 @@ jobs:
           # No sound card either: this tells the audio library to play into nothing, so the
           # game's sound engine still starts and the mod's audio set-up runs for real.
           export ALSOFT_DRIVERS=null
-          launch() {
-            (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 300 ./gradlew :${{ matrix.target }}:$RUN $ONLY --stacktrace > client.log 2>&1 || true)
-          }
+          SCREEN="-screen 0 1280x720x24 +extension GLX +render -noreset"
+          if [ -n "$REAL" ]; then
+            # A small launcher that installs the real game and Forge, as the official launcher would.
+            pipx install -q portablemc==4.4.1
+            GAME="portablemc --main-dir $PWD/real-game --work-dir $PWD/run"
+            install() {
+              $GAME start --dry "$REAL"
+            }
+            install || { echo "Installing the game failed; trying again in a minute"; sleep 60; install; }
+            mkdir -p run/mods
+            cp $(ls versions/${{ matrix.target }}/build/libs/*.jar | grep -v sources) run/mods/
+            ls -l run/mods
+            launch() {
+              (xvfb-run -a -s "$SCREEN" timeout 300 $GAME start -u Tester --jvm-args "-Xmx2G -Dmixin.debug.export=true" "$REAL" > client.log 2>&1 || true)
+              pkill -f "mixin.debug.export" || true
+            }
+          else
+            launch() {
+              (xvfb-run -a -s "$SCREEN" timeout 300 ./gradlew :${{ matrix.target }}:$RUN $ONLY --stacktrace > client.log 2>&1 || true)
+            }
+          fi
           launch
           # NeoForge now and then trips over its own settings file the very first time it starts
           # in a new folder, before any mod is involved. The second start is then fine.

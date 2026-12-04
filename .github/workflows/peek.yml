@@ -33,6 +33,7 @@ jobs:
         with:
           distribution: temurin
           java-version: |
+            8
             17
             21
             25
@@ -43,7 +44,7 @@ jobs:
         run: |
           chmod +x gradlew
           find_it() {
-            ./gradlew :${{ matrix.target }}:writeClasspath -q -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64 --stacktrace
+            ./gradlew :${{ matrix.target }}:writeClasspath -q -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64 --stacktrace
           }
           find_it || { echo "First try failed; trying again in a minute"; sleep 60; find_it; }
 
@@ -64,5 +65,5 @@ jobs:
 
       - name: Try to compile the mod
         run: |
-          ./gradlew :${{ matrix.target }}:compileJava -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64 2>&1 | grep -vE "^\s*(symbol|location):|^Note:" | cut -c1-400 | tail -n 400
+          ./gradlew :${{ matrix.target }}:compileJava -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64 2>&1 | grep -vE "^\s*(symbol|location):|^Note:" | cut -c1-400 | tail -n 400
           exit ${PIPESTATUS[0]}

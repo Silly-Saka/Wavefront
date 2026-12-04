@@ -16,8 +16,6 @@ val neoforgeVersion = property("deps.neoforge_version").toString()
 val modern = false
 val old = true
 val javaVersion = 21
-// Forge and NeoForge are told about the same hooks, so they share one list of them.
-val hooksFile = "wavefront.neoforge.mixins.json"
 
 version = "$modVersion+$mcVersion-neoforge"
 group = property("mod.group").toString()
@@ -69,13 +67,6 @@ tasks.jar {
         rename { "LICENSE-Wavefront.txt" }
     }
     from(rootProject.file("LICENSE-Sound-Physics-Perfected.txt"))
-
-    // Before 1.20.5, NeoForge was told about the hooks in the jar's own label.
-    if (old) {
-        manifest {
-            attributes["MixinConfigs"] = hooksFile
-        }
-    }
 }
 
 apply(from = rootProject.file("gradle/peek.gradle.kts"))
@@ -94,8 +85,6 @@ val resourceValues = mapOf(
     "neoforge_range" to if (modern) "[$neoforgeVersion,)" else if (mcVersion.startsWith("1.20")) "[20.2.0-beta,)" else "[21.0.0-beta,)",
     // NeoForge renamed the setting that points at the mod's picture.
     "icon_key" to if (modern) "iconFile" else "logoFile",
-    // From 1.20.5 on the description file names the hooks. Before that the jar's label did.
-    "hooks" to if (old) "" else "[[mixins]]\nconfig = \"$hooksFile\"",
     // How the description file says "this is needed" changed in 1.20.4.
     "needed" to if (stonecutter.eval(mcVersion, "<1.20.3")) "mandatory = true" else "type = \"required\"",
 )

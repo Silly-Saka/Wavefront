@@ -39,11 +39,12 @@ jobs:
       - uses: actions/checkout@v6
 
       # Minecraft 1.20 to 1.20.4 is built and run with Java 17, 1.20.5 to 1.21.11 with Java 21,
-      # Minecraft 26 with Java 25. Gradle itself runs on 25.
+      # Minecraft 26 with Java 25. Gradle itself runs on 25. Forge's renaming tool asks for Java 8.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: |
+            8
             17
             21
             25
@@ -54,7 +55,7 @@ jobs:
         run: |
           chmod +x gradlew
           build() {
-            ./gradlew :${{ matrix.target }}:build -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64 --stacktrace
+            ./gradlew :${{ matrix.target }}:build -Pwavefront.only=${{ matrix.target }} -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64 --stacktrace
           }
           # Several of these run at once and each downloads its tools, so now and then a download
           # times out. One more try a little later gets past that.
@@ -67,12 +68,12 @@ jobs:
           test "$(unzip -l "$JAR" | grep -cE "LICENSE-Wavefront.txt|LICENSE-Sound-Physics-Perfected.txt|WavefrontMod.class")" = "3"
           case "${{ matrix.target }}" in
             *-fabric) test "$(unzip -l "$JAR" | grep -c "fabric.mod.json")" = "1" ;;
-            # Before 1.20.5 NeoForge still used Forge's file name and Forge's way of naming the hooks.
+            # Before 1.20.5 NeoForge still used Forge's name for the mod's description file.
             1.20.2-neoforge|1.20.4-neoforge)
               test "$(unzip -l "$JAR" | grep -cE "META-INF/mods.toml|wavefront.neoforge.mixins.json")" = "2"
               test "$(unzip -l "$JAR" | grep -cE "fabric.mod.json|neoforge.mods.toml")" = "0"
               unzip -p "$JAR" META-INF/mods.toml | grep -q 'modId = "neoforge"'
-              unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "MixinConfigs: wavefront.neoforge.mixins.json" ;;
+              unzip -p "$JAR" META-INF/mods.toml | grep -q 'config = "wavefront.neoforge.mixins.json"' ;;
             *-neoforge)
               test "$(unzip -l "$JAR" | grep -cE "META-INF/neoforge.mods.toml|wavefront.neoforge.mixins.json")" = "2"
               test "$(unzip -l "$JAR" | grep -c "fabric.mod.json")" = "0" ;;
