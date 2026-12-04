@@ -63,6 +63,24 @@ final class Gfx {
         *///?}
     }
 
+    /**
+     * What is drawn from here until {@link #drop} goes in front of everything drawn so far. From
+     * Minecraft 1.21.6 on that happens by itself (later drawing covers earlier). Before that,
+     * text drawn earlier could show through a box drawn later, so the drawing is moved forward.
+     */
+    void lift() {
+        //? if <1.21.6 {
+        /*g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, 400.0F);
+        *///?}
+    }
+
+    void drop() {
+        //? if <1.21.6 {
+        /*g.pose().popPose();
+        *///?}
+    }
+
     /** Only draws inside this box until {@link #clipOff}. */
     void clip(int x1, int y1, int x2, int y2) {
         g.enableScissor(x1, y1, x2, y2);

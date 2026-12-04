@@ -12,7 +12,6 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -64,6 +63,11 @@ public class WavefrontScreen extends Screen {
     private final Set<String> open = new HashSet<>();
     private final List<Panel> panels = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
+    /** The text shown for each control when the mouse is over it. Filled as the controls are made. */
+    private final Map<AbstractWidget, Component> tips = new java.util.IdentityHashMap<>();
+    /** Description boxes: the widths tried, narrowest first; the gap kept to the edge of the window; the space round the text; colours like the game's own tooltips. */
+    private static final int[] TIP_WIDTHS = {170, 230, 300, 380, 100000};
+    private static final int TIP_EDGE = 4, TIP_PAD = 4, TIP_BACK = 0xF0100010, TIP_BORDER = 0xFF2B0A5C;
     private final int[][] qualityBounds = new int[QualityPreset.values().length][];
 
     private int left, columnWidth, listTop, listBottom, contentHeight;
@@ -153,6 +157,7 @@ public class WavefrontScreen extends Screen {
     protected void init() {
         panels.clear();
         labels.clear();
+        tips.clear();
         columnWidth = Math.min(420, this.width - 24);
         left = (this.width - columnWidth) / 2;
         listTop = TOP + CONTROL_H + 16;
@@ -176,10 +181,9 @@ public class WavefrontScreen extends Screen {
             String key = UI + "quality." + preset.name().toLowerCase(Locale.ROOT);
             int x = qualityX + i * quality;
             qualityBounds[i] = new int[]{x, TOP, quality, CONTROL_H};
-            addRenderableWidget(Button.builder(Component.translatable(key), b -> selectPreset(preset))
+            addRenderableWidget(tipped(Button.builder(Component.translatable(key), b -> selectPreset(preset))
                     .bounds(x, TOP, quality, CONTROL_H)
-                    .tooltip(Tooltip.create(Component.translatable(key + ".tip")))
-                    .build());
+                    .build(), Component.translatable(key + ".tip")));
         }
 
         // Measure first so the scroll position can be kept inside the content, then place for real.
@@ -210,10 +214,9 @@ public class WavefrontScreen extends Screen {
         boolean isOpen = open.contains(topic.id());
         int controlY = y + (HEAD - CONTROL_H) / 2;
         int expandX = left + columnWidth - 6 - CONTROL_H;
-        place(Button.builder(Component.literal(isOpen ? "-" : "+"), b -> toggleOpen(topic.id()))
+        place(tipped(Button.builder(Component.literal(isOpen ? "-" : "+"), b -> toggleOpen(topic.id()))
                 .bounds(expandX, controlY, CONTROL_H, CONTROL_H)
-                .tooltip(Tooltip.create(Component.translatable(UI + (isOpen ? "less" : "more"))))
-                .build());
+                .build(), Component.translatable(UI + (isOpen ? "less" : "more"))));
 
         int controlsLeft = expandX - 4;
         Setting main = topic.mainField() == null ? null : settings.get(topic.mainField());
@@ -289,13 +292,23 @@ public class WavefrontScreen extends Screen {
         return s.name.equals("showSoundPaths") || s.name.equals("showBassField");
     }
 
-    private Tooltip tip(Setting s) {
-        return Tooltip.create(Component.translatable(CFG + s.name + ".description"));
+    private Component tip(Setting s) {
+        return Component.translatable(CFG + s.name + ".description");
+    }
+
+    /**
+     * Gives a control the text shown when the mouse is over it. The screen draws these itself
+     * (see drawTip) because the game's own tooltips are a fixed, narrow width: a long description
+     * became a column taller than the window and ran off the top of the screen.
+     */
+    private <T extends AbstractWidget> T tipped(T widget, Component text) {
+        tips.put(widget, text);
+        return widget;
     }
 
     private AbstractWidget bareToggle(Setting s, int x, int y, int w) {
         boolean value = Boolean.TRUE.equals(s.get());
-        return Button.builder(onOff(value), b -> change(s, !value)).bounds(x, y, w, CONTROL_H).tooltip(tip(s)).build();
+        return tipped(Button.builder(onOff(value), b -> change(s, !value)).bounds(x, y, w, CONTROL_H).build(), tip(s));
     }
 
     private AbstractWidget control(Setting s, int x, int y, int w) {
@@ -305,12 +318,12 @@ public class WavefrontScreen extends Screen {
                 boolean on = Boolean.TRUE.equals(value);
                 if (singleplayerOnly(s) && wavefront.mc.Visualiser.blockedHere()) {
                     // Greyed out, and hovering says why. The stored value is left alone.
-                    Button off = Button.builder(named(s, Component.translatable(UI + "singleplayer_only")), b -> {})
-                            .bounds(x, y, w, CONTROL_H).tooltip(Tooltip.create(Component.translatable(UI + "singleplayer_only.tip"))).build();
+                    Button off = tipped(Button.builder(named(s, Component.translatable(UI + "singleplayer_only")), b -> {})
+                            .bounds(x, y, w, CONTROL_H).build(), Component.translatable(UI + "singleplayer_only.tip"));
                     off.active = false;
                     return off;
                 }
-                return Button.builder(named(s, onOff(on)), b -> change(s, !on)).bounds(x, y, w, CONTROL_H).tooltip(tip(s)).build();
+                return tipped(Button.builder(named(s, onOff(on)), b -> change(s, !on)).bounds(x, y, w, CONTROL_H).build(), tip(s));
             }
             case ENUM -> {
                 Enum<?> current = (Enum<?>) value;
@@ -318,11 +331,11 @@ public class WavefrontScreen extends Screen {
                 Object next = all[(current.ordinal() + 1) % all.length];
                 Component shown = Component.translatable("yacl3.config.enum." + s.field.getType().getSimpleName() + "."
                         + current.name().toLowerCase(Locale.ROOT));
-                return Button.builder(named(s, shown), b -> change(s, next)).bounds(x, y, w, CONTROL_H).tooltip(tip(s)).build();
+                return tipped(Button.builder(named(s, shown), b -> change(s, next)).bounds(x, y, w, CONTROL_H).build(), tip(s));
             }
             default -> {
                 ValueSlider slider = new ValueSlider(s, x, y, w, ((Number) value).doubleValue());
-                slider.setTooltip(tip(s));
+                tipped(slider, tip(s));
                 return slider;
             }
         }
@@ -334,8 +347,8 @@ public class WavefrontScreen extends Screen {
         String shown = s.text();
         if (locked(s)) {
             // On a preset the value is shown on a button; pressing it offers to switch to Custom.
-            place(Button.builder(named(s, Component.literal(shown)), b -> { pending = new Pending(s, null); rebuildWidgets(); })
-                    .bounds(x, y, w, CONTROL_H).tooltip(tip(s)).build());
+            place(tipped(Button.builder(named(s, Component.literal(shown)), b -> { pending = new Pending(s, null); rebuildWidgets(); })
+                    .bounds(x, y, w, CONTROL_H).build(), tip(s)));
             return;
         }
         String name = this.font.plainSubstrByWidth(Component.translatable(CFG + s.name).getString(), w - boxWidth - 8);
@@ -343,7 +356,7 @@ public class WavefrontScreen extends Screen {
         EditBox box = new EditBox(this.font, x + w - boxWidth, y, boxWidth, CONTROL_H, Component.translatable(CFG + s.name));
         box.setMaxLength(400);
         box.setValue(shown);
-        box.setTooltip(tip(s));
+        tipped(box, tip(s));
         box.setResponder(typed -> {
             Object parsed = s.parse(typed);
             box.setTextColor(parsed == null ? 0xFFFF7070 : 0xFFE0E0E0);
@@ -446,14 +459,14 @@ public class WavefrontScreen extends Screen {
     public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         drawUnder(new Gfx(graphics));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        drawOver(new Gfx(graphics));
+        drawOver(new Gfx(graphics), mouseX, mouseY);
     }
     //?} else if >=1.21.6 {
     /*@Override
     public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         drawUnder(new Gfx(graphics));
         super.render(graphics, mouseX, mouseY, partialTick);
-        drawOver(new Gfx(graphics));
+        drawOver(new Gfx(graphics), mouseX, mouseY);
     }
     *///?} else {
     /*@Override
@@ -465,7 +478,7 @@ public class WavefrontScreen extends Screen {
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        drawOver(new Gfx(graphics));
+        drawOver(new Gfx(graphics), mouseX, mouseY);
     }
     *///?}
 
@@ -493,7 +506,7 @@ public class WavefrontScreen extends Screen {
     }
 
     /** What sits in front of the buttons and sliders. */
-    private void drawOver(Gfx g) {
+    private void drawOver(Gfx g, int mouseX, int mouseY) {
         if (pending != null) return;
 
         g.clip(left - 2, listTop, left + columnWidth + 2, listBottom);
@@ -517,6 +530,66 @@ public class WavefrontScreen extends Screen {
             int barY = listTop + (int) ((track - bar) * (scroll / max));
             g.fill(left + columnWidth + 4, barY, left + columnWidth + 6, barY + bar, MUTED);
         }
+
+        drawTip(g, mouseX, mouseY);
+    }
+
+    /**
+     * Draws the description of the control under the mouse (or, when the keyboard is being used,
+     * of the control that has the focus). The box is made as narrow as it can be while still
+     * fitting the height of the window: a short text gets the game's usual narrow box, a long one
+     * a wider box, and it is always kept wholly on screen.
+     */
+    private void drawTip(Gfx g, int mouseX, int mouseY) {
+        AbstractWidget at = null;
+        boolean byKeyboard = false;
+        for (AbstractWidget w : tips.keySet()) {
+            if (w.visible && mouseX >= w.getX() && mouseX < w.getX() + w.getWidth() && mouseY >= w.getY() && mouseY < w.getY() + w.getHeight()
+                    && this.children().contains(w)) {
+                at = w;
+                break;
+            }
+        }
+        if (at == null && this.getFocused() instanceof AbstractWidget focused && tips.containsKey(focused) && focused.visible
+                && this.minecraft.getLastInputType().isKeyboard()) {
+            at = focused;
+            byKeyboard = true;
+        }
+        if (at == null) return;
+
+        String text = tips.get(at).getString();
+        int line = this.font.lineHeight + 1;
+        int widest = Math.max(60, this.width - 2 * TIP_EDGE - 2 * TIP_PAD), tallest = Math.max(line, this.height - 2 * TIP_EDGE - 2 * TIP_PAD);
+        List<String> lines = List.of();
+        for (int tryWidth : TIP_WIDTHS) {
+            int w = Math.min(tryWidth, widest);
+            lines = new ArrayList<>();
+            for (net.minecraft.network.chat.FormattedText part : this.font.getSplitter().splitLines(text, w, net.minecraft.network.chat.Style.EMPTY)) lines.add(part.getString());
+            if (lines.size() * line <= tallest || w == widest) break;
+        }
+        int shown = Math.min(lines.size(), tallest / line);
+        int textWidth = 0;
+        for (int i = 0; i < shown; i++) textWidth = Math.max(textWidth, this.font.width(lines.get(i)));
+        int boxW = textWidth + 2 * TIP_PAD, boxH = shown * line + 2 * TIP_PAD - 1;
+
+        int x, y;
+        if (byKeyboard) {
+            x = at.getX();
+            y = at.getY() + at.getHeight() + 4;
+            if (y + boxH > this.height - TIP_EDGE) y = at.getY() - 4 - boxH;
+        } else {
+            x = mouseX + 12;
+            y = mouseY - 12;
+            if (x + boxW > this.width - TIP_EDGE) x = mouseX - 12 - boxW; // no room on the right: go to the left of the pointer
+        }
+        x = Math.max(TIP_EDGE, Math.min(x, this.width - TIP_EDGE - boxW));
+        y = Math.max(TIP_EDGE, Math.min(y, this.height - TIP_EDGE - boxH));
+
+        g.lift();
+        g.fill(x, y, x + boxW, y + boxH, TIP_BACK);
+        g.outline(x, y, boxW, boxH, TIP_BORDER);
+        for (int i = 0; i < shown; i++) g.text(this.font, lines.get(i), x + TIP_PAD, y + TIP_PAD + i * line, 0xFFFFFFFF, true);
+        g.drop();
     }
 
     // ------------------------------------------------------------------ one setting
