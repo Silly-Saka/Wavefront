@@ -284,7 +284,7 @@ public final class AcousticSolver {
 
         Config cfg = Config.getInstance();
         db.setWallStrength(cfg.wallStrength);
-        BlockPos sourceCell = BlockPos.containing(source);
+        OwnBlock sourceCell = OwnBlock.of(level, source);
 
         double[] lis = {listener.x, listener.y, listener.z};
         double[] src = {source.x, source.y, source.z};
@@ -471,15 +471,71 @@ public final class AcousticSolver {
         return medium == null ? Medium.AIR.speed : medium.speed;
     }
 
+    /**
+     * The block a sound starts inside, which must not count as a wall in front of it: a piston,
+     * a door or a note block sounds from the centre of its own block.
+     *
+     * A double chest sounds from the middle of the pair, which is exactly on the face between
+     * its two halves. Going by position alone the sound would belong to one half, and the other
+     * half would muffle it for anyone standing on that side. So when a sound sits on the face
+     * between two blocks of the same kind, both are its own.
+     */
+    private static final class OwnBlock {
+        /** How close to a face (in blocks) counts as on it. */
+        private static final double ON_FACE = 0.01;
+
+        private final int x, y, z;
+        /** Up to three neighbours of the same kind, as x, y, z one after another. */
+        private final int[] others;
+
+        private OwnBlock(int x, int y, int z, int[] others) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.others = others;
+        }
+
+        static OwnBlock of(Level level, Vec3 source) {
+            BlockPos cell = BlockPos.containing(source);
+            int[] others = new int[0];
+            try {
+                Block own = level.getBlockState(cell).getBlock();
+                double[] within = {source.x - cell.getX(), source.y - cell.getY(), source.z - cell.getZ()};
+                for (int axis = 0; axis < 3; axis++) {
+                    int step = within[axis] < ON_FACE ? -1 : within[axis] > 1 - ON_FACE ? 1 : 0;
+                    if (step == 0) continue;
+                    BlockPos other = cell.offset(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+                    BlockState there = level.getBlockState(other);
+                    if (there.isAir() || there.getBlock() != own) continue;
+                    others = java.util.Arrays.copyOf(others, others.length + 3);
+                    others[others.length - 3] = other.getX();
+                    others[others.length - 2] = other.getY();
+                    others[others.length - 1] = other.getZ();
+                }
+            } catch (Throwable ignored) {
+                // a part of the world that is not loaded: the sound keeps just its one block
+            }
+            return new OwnBlock(cell.getX(), cell.getY(), cell.getZ(), others);
+        }
+
+        boolean is(int px, int py, int pz) {
+            if (px == x && py == y && pz == z) return true;
+            for (int i = 0; i < others.length; i += 3) {
+                if (px == others[i] && py == others[i + 1] && pz == others[i + 2]) return true;
+            }
+            return false;
+        }
+    }
+
     /** Adds up what every block on the straight line between listener and source does to the sound. */
-    private static Occlusion traceDirect(Level level, AcousticDatabase db, Vec3 listener, Vec3 source, BlockPos sourceCell, boolean[] touchedFluid) {
+    private static Occlusion traceDirect(Level level, AcousticDatabase db, Vec3 listener, Vec3 source, OwnBlock sourceCell, boolean[] touchedFluid) {
         Occlusion occlusion = new Occlusion();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int maxCells = (int) (listener.distanceTo(source) * 3) + 8;
 
         VoxelLine.walk(listener.x, listener.y, listener.z, source.x, source.y, source.z, maxCells, (x, y, z) -> {
             // Block sounds (pistons, doors, note blocks) start at the centre of their own block.
-            if (x == sourceCell.getX() && y == sourceCell.getY() && z == sourceCell.getZ()) return true;
+            if (sourceCell.is(x, y, z)) return true;
             pos.set(x, y, z);
             BlockState state = level.getBlockState(pos);
             if (state.isAir()) return true;
@@ -559,7 +615,7 @@ public final class AcousticSolver {
         double[] src = {source.x, source.y, source.z};
         double straight = listener.distanceTo(source);
         Vec3 middle = new Vec3((listener.x + source.x) / 2, (listener.y + source.y) / 2, (listener.z + source.z) / 2);
-        WorldView view = new WorldView(level, player, db, BlockPos.containing(source));
+        WorldView view = new WorldView(level, player, db, OwnBlock.of(level, source));
         int range = cfg.echoRange;
         // Under water the echo is timed and weakened by what its path passes through.
         Medium listenerIn = cfg.water ? mediumAt(level, db, new BlockPos.MutableBlockPos(), listener.x, listener.y, listener.z) : Medium.AIR;
@@ -695,11 +751,11 @@ public final class AcousticSolver {
         private final Level level;
         private final Player player;
         private final AcousticDatabase db;
-        private final BlockPos sourceCell;
+        private final OwnBlock sourceCell;
         private final Map<Long, Byte> cells = new HashMap<>();
         private final BlockPos.MutableBlockPos scratch = new BlockPos.MutableBlockPos();
 
-        WorldView(Level level, Player player, AcousticDatabase db, BlockPos sourceCell) {
+        WorldView(Level level, Player player, AcousticDatabase db, OwnBlock sourceCell) {
             this.level = level;
             this.player = player;
             this.db = db;
@@ -761,7 +817,7 @@ public final class AcousticSolver {
                 @Override
                 public VoxelShape getBlockShape(BlockState blockState, BlockGetter world, BlockPos pos) {
                     // The sound's own block and anything sound passes through must not stop the line.
-                    if (pos.equals(sourceCell) || passesSound(blockState)) return Shapes.empty();
+                    if (sourceCell.is(pos.getX(), pos.getY(), pos.getZ()) || passesSound(blockState)) return Shapes.empty();
                     return super.getBlockShape(blockState, world, pos);
                 }
             };

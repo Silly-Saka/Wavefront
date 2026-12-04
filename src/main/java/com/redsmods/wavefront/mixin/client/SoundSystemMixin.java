@@ -81,7 +81,10 @@ public abstract class SoundSystemMixin {
              *///?} else {
             WeighedSoundEvents weightedSoundSet = sound.resolve(soundManager); // load pitches and whatnot into the sound data
             //?}
-            if (!(sound instanceof RedPositionedSoundInstance || sound instanceof RedTickableInstance) && sound.getAttenuation() != SoundInstance.Attenuation.NONE) { // !replayList.contains(redSoundData)
+            // A "relative" sound is placed around the listener's head rather than somewhere in the
+            // world (menu clicks, music), so there is nothing for sound physics to work out for it.
+            if (!(sound instanceof RedPositionedSoundInstance || sound instanceof RedTickableInstance) && sound.getAttenuation() != SoundInstance.Attenuation.NONE
+                    && !sound.isRelative()) { // !replayList.contains(redSoundData)
                 // Get sound coordinates
                 double soundX = sound.getX();
                 double soundY = sound.getY();
