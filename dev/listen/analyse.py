@@ -1,0 +1,186 @@
+"""
+Measures a recording of the game's sound, made by the "Listening test" workflow.
+
+The game is recorded while it rains: standing still, walking and sprinting, first with the
+rain left to vanilla Minecraft and then with Wavefront working on it. Each part of the test
+is marked in a file of markers. For each part this prints:
+
+  level     how loud it is on average (dB below full scale)
+  wobble    how much the loudness jumps from one 50 ms moment to the next (dB, typical)
+  dips      how many times the sound fell more than 10 dB below the part's usual level,
+            for at least 100 ms: the "gaps of low or no sound"
+  clicks    sudden jumps in the waveform itself, per second: the "static"
+  flutter   how strongly the loudness goes up and down 3 to 7 times a second (the mod
+            looks at each playing sound 5 times a second), compared with the rest
+
+It also draws a picture of each part: the loudness over time, and a spectrogram.
+
+Usage: python3 analyse.py recording.wav markers.txt out-folder
+"""
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+
+
+def read_wav(path):
+    data = Path(path).read_bytes()
+    if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        raise ValueError("not a WAV file")
+    at = 12
+    fmt = None
+    while at + 8 <= len(data):
+        kind = data[at:at + 4]
+        size = struct.unpack("<I", data[at + 4:at + 8])[0]
+        body = at + 8
+        if kind == b"fmt ":
+            tag, channels, rate, _, _, bits = struct.unpack("<HHIIHH", data[body:body + 16])
+            if tag == 0xFFFE:  # "extensible": the real kind is in the sub-format
+                tag = struct.unpack("<H", data[body + 24:body + 26])[0]
+            fmt = (tag, channels, rate, bits)
+        elif kind == b"data":
+            # The writer only fills the size in when the game closes cleanly; read to the end if not.
+            end = len(data) if size in (0, 0xFFFFFFFF) or body + size > len(data) else body + size
+            raw = data[body:end]
+            break
+        at = body + size + (size & 1)
+    else:
+        raise ValueError("no sound in the file")
+    tag, channels, rate, bits = fmt
+    if tag == 3 and bits == 32:
+        samples = np.frombuffer(raw[:len(raw) // 4 * 4], dtype="<f4").astype(np.float64)
+    elif tag == 1 and bits == 16:
+        samples = np.frombuffer(raw[:len(raw) // 2 * 2], dtype="<i2").astype(np.float64) / 32768.0
+    elif tag == 1 and bits == 8:
+        samples = (np.frombuffer(raw, dtype=np.uint8).astype(np.float64) - 128.0) / 128.0
+    else:
+        raise ValueError(f"unknown kind of WAV: format {tag}, {bits} bits")
+    frames = len(samples) // channels
+    return samples[:frames * channels].reshape(frames, channels), rate
+
+
+def read_markers(path):
+    """Each line: seconds-into-the-recording, then the name of the part that starts there.
+    A part ends where the next begins. A name starting with '-' only ends the one before."""
+    marks = []
+    for line in Path(path).read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        at, name = line.split(None, 1)
+        marks.append((float(at), name))
+    parts = []
+    for i, (at, name) in enumerate(marks):
+        if name.startswith("-"):
+            continue
+        end = marks[i + 1][0] if i + 1 < len(marks) else None
+        parts.append((name, at, end))
+    return parts
+
+
+def db(x):
+    return 20.0 * np.log10(np.maximum(x, 1e-9))
+
+
+def measure(mono, rate):
+    hop = int(rate * 0.010)  # 10 ms
+    n = len(mono) // hop
+    if n < 20:
+        return None
+    blocks = mono[:n * hop].reshape(n, hop)
+    rms10 = np.sqrt(np.mean(blocks ** 2, axis=1))
+    # 50 ms loudness, in steps of 10 ms
+    k = 5
+    rms50 = np.sqrt(np.convolve(rms10 ** 2, np.ones(k) / k, mode="valid"))
+    level = db(rms50)
+    usual = np.median(level)
+    # wobble: typical size of the change from one 50 ms moment to the next
+    step = np.abs(level[k:] - level[:-k])
+    wobble = float(np.median(step))
+    # dips: stretches of at least 100 ms more than 10 dB below the usual level
+    low = level < usual - 10.0
+    dips, run = 0, 0
+    for is_low in low:
+        run = run + 1 if is_low else 0
+        if run == 10:
+            dips += 1
+    # clicks: a sample-to-sample jump far bigger than the jumps around it
+    diff = np.abs(np.diff(mono))
+    win = int(rate * 0.005)
+    m = len(diff) // win
+    peak = diff[:m * win].reshape(m, win).max(axis=1)
+    typical = np.median(diff[:m * win].reshape(m, win), axis=1) + 1e-9
+    local = np.convolve(typical, np.ones(21) / 21, mode="same")
+    clicks = int(np.sum((peak > 9 * local) & (peak > 0.01)))
+    seconds = len(mono) / rate
+    # flutter: how much of the loudness's movement is at 3 to 7 times a second
+    env = rms10 - np.mean(rms10)
+    spec = np.abs(np.fft.rfft(env * np.hanning(len(env)))) ** 2
+    freqs = np.fft.rfftfreq(len(env), d=0.010)
+    band = (freqs >= 3) & (freqs <= 7)
+    rest = (freqs >= 0.5) & (freqs <= 20) & ~band
+    flutter = float(np.mean(spec[band]) / max(np.mean(spec[rest]), 1e-12)) if band.any() and rest.any() else 0.0
+    return {
+        "seconds": seconds,
+        "level": float(usual),
+        "wobble": wobble,
+        "dips": dips,
+        "clicks_per_s": clicks / seconds,
+        "flutter": flutter,
+        "rms10": rms10,
+    }
+
+
+def main():
+    wav, markers, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+    out.mkdir(parents=True, exist_ok=True)
+    audio, rate = read_wav(wav)
+    print(f"recording: {audio.shape[0] / rate:.1f} s, {audio.shape[1]} channel(s), {rate} samples a second")
+    parts = read_markers(markers)
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except Exception:
+        plt = None
+    rows = []
+    print(f"{'part':34s} {'secs':>5s} {'level':>7s} {'wobble':>7s} {'dips':>5s} {'clicks/s':>9s} {'flutter':>8s}")
+    for name, start, end in parts:
+        a = int(start * rate)
+        b = audio.shape[0] if end is None else int(end * rate)
+        # leave the first half second of each part out: the change of part itself is not measured
+        a = min(b, a + rate // 2)
+        chunk = audio[a:b]
+        if len(chunk) < rate:
+            print(f"{name:34s} too short")
+            continue
+        mono = chunk.mean(axis=1)
+        m = measure(mono, rate)
+        if m is None:
+            continue
+        rows.append((name, m))
+        print(f"{name:34s} {m['seconds']:5.1f} {m['level']:7.1f} {m['wobble']:7.2f} {m['dips']:5d} {m['clicks_per_s']:9.2f} {m['flutter']:8.2f}")
+        if plt is not None:
+            fig, axes = plt.subplots(2, 1, figsize=(12, 6), sharex=True)
+            t = np.arange(len(m["rms10"])) * 0.010
+            axes[0].plot(t, db(m["rms10"]), linewidth=0.7)
+            axes[0].set_ylabel("loudness (dB)")
+            axes[0].set_title(name)
+            axes[0].set_ylim(-90, 0)
+            axes[1].specgram(mono, NFFT=1024, Fs=rate, noverlap=768, cmap="magma", vmin=-140, vmax=-40)
+            axes[1].set_ylabel("Hz")
+            axes[1].set_xlabel("seconds")
+            fig.tight_layout()
+            safe = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in name)
+            fig.savefig(out / f"{safe}.png", dpi=80)
+            plt.close(fig)
+    # The same numbers in a file, for comparing runs.
+    with open(out / "measured.tsv", "w") as f:
+        f.write("part\tseconds\tlevel_db\twobble_db\tdips\tclicks_per_s\tflutter\n")
+        for name, m in rows:
+            f.write(f"{name}\t{m['seconds']:.1f}\t{m['level']:.1f}\t{m['wobble']:.2f}\t{m['dips']}\t{m['clicks_per_s']:.2f}\t{m['flutter']:.2f}\n")
+
+
+if __name__ == "__main__":
+    main()

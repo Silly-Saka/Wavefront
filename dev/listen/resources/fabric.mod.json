@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "wavefront-listen",
+  "version": "1",
+  "name": "Wavefront listening test",
+  "description": "Records the game's sound while it rains. Used by the Listening test workflow; never shipped.",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["wavefront.listen.RainListenTest"]
+  },
+  "depends": {
+    "wavefront": "*"
+  }
+}

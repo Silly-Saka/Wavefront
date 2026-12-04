@@ -1,0 +1,107 @@
+name: Listening test
+
+# Records what the game sounds like while it rains, so faults can be measured and heard
+# without a person at the game. A tool for development, started by hand.
+#
+# It starts Minecraft 26.3 with Fabric and the mod, makes a world, makes it rain, and stands,
+# walks and sprints the player about (with lightning now and then), first with rain and thunder
+# left to vanilla Minecraft and then with Wavefront working on them (dev/listen). The audio
+# library is told to write everything into a sound file instead of to a sound card. The file is
+# then measured part by part (dev/listen/analyse.py), and kept, with pictures, to download.
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: 'Seconds of sound for each part'
+        default: '10'
+      only:
+        description: 'Leave empty for both; "vanilla" or "wavefront" for just one'
+        default: ''
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Install a virtual screen, a sound converter and the measuring tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 ffmpeg python3-numpy python3-matplotlib
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          build() {
+            ./gradlew :26.3-fabric:compileGametestJava -q -Pwavefront.only=26.3-fabric -Pwavefront.listen
+          }
+          build || { echo "First try failed; trying again in a minute"; sleep 60; build; }
+
+      - name: Play the game and record it
+        env:
+          WAVEFRONT_LISTEN_SECONDS: ${{ inputs.seconds }}
+          WAVEFRONT_LISTEN_ONLY: ${{ inputs.only }}
+        run: |
+          mkdir -p listen-out
+          export WAVEFRONT_LISTEN_OUT="$PWD/listen-out"
+          # Everything the game plays goes into this file instead of to a sound card.
+          printf '[general]\ndrivers = wave\n\n[wave]\nfile = %s\n' "$PWD/listen-out/game.wav" > alsoft.conf
+          export ALSOFT_CONF="$PWD/alsoft.conf"
+          export ALSOFT_DRIVERS=wave
+          export LIBGL_ALWAYS_SOFTWARE=1
+          (xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" timeout 1800 \
+            ./gradlew :26.3-fabric:runClientGameTest -Pwavefront.only=26.3-fabric -Pwavefront.listen --stacktrace > client.log 2>&1) || echo "The game exited with an error"
+          echo "==== lines about the test, sound and errors"
+          grep -n -iE "wavefront|gametest|game test|sound engine|openal|wave|exception|error|failed" client.log | grep -v "^\s*[0-9]*:\s*at \|ALSA lib\|missing asset" | cut -c1-240 | head -80
+          echo "==== last lines"
+          grep -v "^\s*at \|missing asset" client.log | tail -n 40 | cut -c1-300
+          ls -l listen-out
+
+      - name: Measure the recording
+        run: |
+          test -s listen-out/game.wav || { echo "No recording was made"; exit 1; }
+          python3 dev/listen/analyse.py listen-out/game.wav listen-out/markers.txt listen-out/analysis
+          echo
+          echo "==== what Wavefront did to the rain sounds, part by part (per second)"
+          python3 - <<'PY'
+          import csv, collections
+          rows = list(csv.DictReader(open("listen-out/ticks.tsv"), delimiter="\t"))
+          parts = collections.OrderedDict()
+          for r in rows:
+              parts.setdefault(r["part"], []).append(r)
+          print(f"{'part':34s} {'ticks/s':>7s} {'rain':>5s} {'new/s':>6s} {'gone/s':>7s} {'vol':>6s} {'gain':>6s} {'muffled':>8s} {'loud-jumps/s':>13s} {'turn-jumps/s':>13s}")
+          for name, rs in parts.items():
+              if len(rs) < 3:
+                  continue
+              t0, t1 = float(rs[0]["seconds"]), float(rs[-1]["seconds"])
+              secs = max(t1 - t0, 1e-6)
+              f = lambda k: sum(float(r[k]) for r in rs)
+              n = len(rs)
+              rain = f("rain_sounds") / n
+              print(f"{name:34s} {n / secs:7.1f} {rain:5.1f} {f('new') / secs:6.1f} {f('gone') / secs:7.1f} "
+                    f"{f('mean_volume') / n:6.3f} {f('mean_gain') / n:6.3f} {f('muffled') / max(f('rain_sounds'), 1):8.2f} "
+                    f"{f('loudness_jumps') / secs:13.1f} {f('direction_jumps') / secs:13.1f}")
+          PY
+          # A small copy of the recording to listen to.
+          ffmpeg -v error -y -i listen-out/game.wav -c:a libvorbis -q:a 5 listen-out/game.ogg
+          ls -l listen-out listen-out/analysis
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: listening-test
+          path: |
+            listen-out/game.ogg
+            listen-out/markers.txt
+            listen-out/ticks.tsv
+            listen-out/analysis
+            client.log
+          if-no-files-found: warn

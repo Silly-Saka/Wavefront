@@ -173,6 +173,26 @@ dependencies {
 
 apply(from = rootProject.file("gradle/peek.gradle.kts"))
 
+// The listening test (dev/listen): starts the game, makes it rain, moves the player about and
+// records what comes out. Only built when asked for, by the "Listening test" workflow, and
+// never part of the mod's jar.
+if (loader.isFabric && mc.version == "26.3" && findProperty("wavefront.listen") != null) {
+    fabricApi {
+        configureTests {
+            createSourceSet.set(true)
+            modId.set("wavefront-listen")
+            enableGameTests.set(false)
+            enableClientGameTests.set(true)
+            eula.set(true)
+            clearRunDirectory.set(false)
+        }
+    }
+    sourceSets.named("gametest") {
+        java.srcDir(rootProject.file("dev/listen/java"))
+        resources.srcDir(rootProject.file("dev/listen/resources"))
+    }
+}
+
 // mc_dep fields must be in the format 'x', '>=x', '>=x <=y'
 val rangeRegex = Regex(""">=\s*([0-9.]+)(?:\s*<=\s*([0-9.]+))?""")
 val exactVersionRegex = Regex("""^\d+\.\d+(\.\d+)?$""")
