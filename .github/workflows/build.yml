@@ -3,6 +3,8 @@ name: Build
 on:
   push:
   pull_request:
+  # Also lets a build be started by hand from the Actions page.
+  workflow_dispatch:
   workflow_dispatch:
 
 jobs:
