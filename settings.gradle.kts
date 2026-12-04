@@ -54,7 +54,8 @@ stonecutter {
 		// NeoForge only split off from Forge after 1.20.1, so for 1.20-1.20.1 the Forge jar serves both.
 		for (version in listOf("1.20.1", "1.20.2", "1.20.4", "1.20.6")) {
 			if (wanted("$version-fabric")) vers("$version-fabric", version).buildscript = "build.fabric-1.x.gradle.kts"
-			if (version != "1.20.1" && wanted("$version-neoforge")) vers("$version-neoforge", version).buildscript = "build.neoforge.gradle.kts"
+			// NeoForge's current build tool cannot set up 1.20.2, so that one is built with its older tool.
+			if (version != "1.20.1" && wanted("$version-neoforge")) vers("$version-neoforge", version).buildscript = if (version == "1.20.2") "build.neoforge-ng.gradle.kts" else "build.neoforge.gradle.kts"
 			if (wanted("$version-forge")) vers("$version-forge", version).buildscript = if (version == "1.20.6") "build.forge.gradle.kts" else "build.forge-srg.gradle.kts"
 		}
 
