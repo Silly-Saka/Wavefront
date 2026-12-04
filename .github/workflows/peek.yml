@@ -15,6 +15,9 @@ on:
       code:
         description: 'Classes to list with the code inside their methods, separated by spaces'
         default: ''
+      find:
+        description: 'Also list every class whose name contains this text (a pattern for grep -E)'
+        default: ''
 
 jobs:
   peek:
@@ -52,8 +55,15 @@ jobs:
         env:
           CLASSES: ${{ inputs.classes }}
           CODE: ${{ inputs.code }}
+          FIND: ${{ inputs.find }}
         run: |
           CP="$(cat versions/${{ matrix.target }}/build/classpath.txt)"
+          if [ -n "$FIND" ]; then
+            echo "======== classes matching $FIND"
+            echo "$CP" | tr ':' '\n' | grep '\.jar$' | while read -r JAR; do
+              unzip -Z1 "$JAR" 2>/dev/null | grep '\.class$' | grep -E "$FIND" | sed "s|^|$(basename "$JAR"): |"
+            done | head -n 300
+          fi
           for C in $CLASSES; do
             echo "======== $C"
             javap -cp "$CP" -p "$C" 2>&1 || true

@@ -171,6 +171,8 @@ dependencies {
 
 }
 
+apply(from = rootProject.file("gradle/peek.gradle.kts"))
+
 // mc_dep fields must be in the format 'x', '>=x', '>=x <=y'
 val rangeRegex = Regex(""">=\s*([0-9.]+)(?:\s*<=\s*([0-9.]+))?""")
 val exactVersionRegex = Regex("""^\d+\.\d+(\.\d+)?$""")
