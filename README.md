@@ -64,7 +64,7 @@ There are also debug options for displaying sound paths and the calculated bass 
 
 ## Current state
 
-Wavefront is still experimental. Version 0.1.0 contains the initial implementation, but quite a few things still need proper in-game testing.
+Wavefront is still experimental. Version 0.1.0 was the first release. It contains the initial implementation, but quite a few things still need proper in-game testing.
 
 Some calculations are approximations, and performance hasn't been thoroughly tested yet. The Realism and Overkill presets may be expensive depending on the situation.
 

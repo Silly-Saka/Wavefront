@@ -1,6 +1,16 @@
 # Changelog
 
+Each released version has its own heading. Once a version has been uploaded, its number is never
+used again: the next change, however small, goes under a new number. Small fixes raise the last
+number (0.1.1, 0.1.2), new features raise the middle one (0.2.0).
+
+## 0.1.1 (not released yet)
+
+Nothing yet.
+
 ## 0.1.0
+
+Released 4 December 2026.
 
 First version, forked from Sound Physics Perfected 1.17.7 (26.x branch).
 
