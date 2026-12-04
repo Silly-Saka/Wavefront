@@ -423,14 +423,25 @@ public class WavefrontScreen extends Screen {
 
     // ------------------------------------------------------------------ input
 
+    // Before Minecraft 1.20.2 the mouse wheel only reported up and down, not sideways.
+    //? if >=1.20.2 {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (pending == null && maxScroll() > 0) {
-            scroll = Math.max(0, Math.min(maxScroll(), scroll - scrollY * 24));
-            rebuildWidgets();
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return wheel(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        return wheel(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollY);
+    }
+    *///?}
+
+    /** Moves the list with the mouse wheel. False if there was nothing to move. */
+    private boolean wheel(double scrollY) {
+        if (pending != null || maxScroll() <= 0) return false;
+        scroll = Math.max(0, Math.min(maxScroll(), scroll - scrollY * 24));
+        rebuildWidgets();
+        return true;
     }
 
     @Override
@@ -452,7 +463,8 @@ public class WavefrontScreen extends Screen {
 
     // The game draws a screen in two steps: the backdrop, then the buttons. The row panels have to
     // go between the two, and the labels after both. Where that "between" is moved in Minecraft
-    // 1.21.6, and the drawing calls were renamed in 26.1, hence the three versions below.
+    // 1.20.2 and again in 1.21.6, and the drawing calls were renamed in 26.1, hence the four
+    // versions below.
 
     //? if >=26.1 {
     @Override
@@ -468,7 +480,7 @@ public class WavefrontScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         drawOver(new Gfx(graphics), mouseX, mouseY);
     }
-    *///?} else {
+    *///?} else if >=1.20.2 {
     /*@Override
     public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
@@ -477,6 +489,14 @@ public class WavefrontScreen extends Screen {
 
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        drawOver(new Gfx(graphics), mouseX, mouseY);
+    }
+    *///?} else {
+    /*@Override
+    public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        this.renderBackground(graphics);
+        drawUnder(new Gfx(graphics));
         super.render(graphics, mouseX, mouseY, partialTick);
         drawOver(new Gfx(graphics), mouseX, mouseY);
     }
