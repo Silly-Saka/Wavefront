@@ -25,23 +25,41 @@ public final class BlastWave {
      * too: the bang goes by once and is gone. It takes a dead end, a bend or a room to send it back.
      */
     public static final double OPEN_FLOOR = 0.15;
-    /** Sounds at least this loud count as bangs whatever they are called. Explosions are 4. */
+    /** Sounds at least this loud count as bangs whatever they are called, when their recording could not be measured. Explosions are 4. */
     public static final float LOUD = 4f;
 
     /**
-     * True if this sound is a bang: by name for the game's own explosions, thunder and firework
-     * blasts, and by loudness for anything else, including sounds added by other mods.
+     * How much of a bang this sound is: 0 for none, 1 for fully, anything between for a smaller
+     * one, whose blast wave is made smaller to match.
      *
-     * @param name   the sound's name, such as "minecraft:entity.generic.explode"
-     * @param volume the volume the sound is played at
-     * @param brief  false for music, looping sounds and sounds that follow their source
+     * Where the sound's recording has been measured, that decides: a bang is sudden, has bass
+     * and is powerful (see {@link SoundShape}). This works for any sound from any mod, and it
+     * leaves out loud sounds that are no bang at all, such as a horn.
+     *
+     * The game's own explosions, thunder and firework blasts also count by name, whatever they
+     * measure as. Thunder needs this: from far off it is a swelling rumble, not a crack.
+     *
+     * Where the recording could not be measured (not done yet, or a mod that loads its sounds
+     * its own way), the older rule stands in: the names above, or simply being played very loud.
+     *
+     * @param name    the sound's name, such as "minecraft:entity.generic.explode"
+     * @param volume  the volume the sound is played at
+     * @param brief   false for music, looping sounds and sounds that follow their source
+     * @param measure what the recording is like, or null if that is not known
      */
-    public static boolean isBlast(String name, float volume, boolean brief) {
-        if (!brief) return false;
+    public static double bang(String name, float volume, boolean brief, SoundShape.Measure measure) {
+        if (!brief) return 0.0;
         String n = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
-        if (n.contains("explode") || n.contains("explosion") || n.contains("thunder")
-                || n.contains("large_blast") || n.endsWith(".blast") || n.contains("blast_far")) return volume >= 1f;
-        return volume >= LOUD;
+        boolean named = (n.contains("explode") || n.contains("explosion") || n.contains("thunder")
+                || n.contains("large_blast") || n.endsWith(".blast") || n.contains("blast_far")) && volume >= 1f;
+        if (named) return 1.0;
+        if (measure == null) return volume >= LOUD ? 1.0 : 0.0;
+        return measure.bang(volume);
+    }
+
+    /** True if this sound counts as a bang going by its name and loudness alone. */
+    public static boolean isBlast(String name, float volume, boolean brief) {
+        return bang(name, volume, brief, null) > 0.0;
     }
 
     /**

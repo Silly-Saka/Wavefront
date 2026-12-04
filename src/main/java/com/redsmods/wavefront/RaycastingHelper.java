@@ -542,12 +542,15 @@ public class RaycastingHelper {
             Config cfg = Config.getInstance();
             if (!cfg.blastWave || !cfg.waveBass || cfg.blastStrength <= 0f || !cfg.soundDelay || !SoundClock.supported()) return;
             boolean brief = !(original instanceof TickableSoundInstance) && !original.isLooping() && !originalSound.getSound().shouldStream();
-            if (!wavefront.acoustics.BlastWave.isBlast(wavefront.mc.Platform.soundName(original), fullVolume, brief)) return;
+            // How much of a bang it is: told by listening to the recording where that could be done, by name otherwise.
+            double bang = wavefront.acoustics.BlastWave.bang(wavefront.mc.Platform.soundName(original), fullVolume, brief,
+                    wavefront.mc.SoundMeasures.of(originalSound.getSound()));
+            if (bang <= 0.0) return;
             wavefront.acoustics.BassField field = wavefront.mc.BassLayer.fieldFor(world, playerPos);
             if (field == null) return;
             // The bang's own bass at the listener: what gets through the main filter, plus what the bass channel adds.
             double bass = Math.min(1.0, solved.gain * solved.gainLF + solved.bassSend);
-            float[] copies = wavefront.acoustics.BlastWave.copies(field.late(sourcePos.x, sourcePos.y, sourcePos.z), bass, cfg.blastStrength);
+            float[] copies = wavefront.acoustics.BlastWave.copies(field.late(sourcePos.x, sourcePos.y, sourcePos.z), bass, cfg.blastStrength * bang);
             int wanted = 0;
             for (float level : copies) if (level > 0f) wanted++;
             if (wanted == 0 || !wavefront.mc.Blast.claim(wanted)) return;

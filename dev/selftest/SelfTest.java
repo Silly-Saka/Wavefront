@@ -764,6 +764,24 @@ public class SelfTest {
     }
 
     /** The blast wave: nothing in the open, a rolling tail between walls, and never more than the caps allow. */
+    /** A made-up recording: a tone that dies away (decay in seconds), optionally swelling in first (swell in seconds). */
+    static short[] tone(int rate, double seconds, double hertz, double level, double decay, double swell) {
+        short[] out = new short[(int) (rate * seconds)];
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) rate;
+            double v = level * Math.sin(2 * Math.PI * hertz * t) * Math.exp(-t / decay) * (swell > 0 ? Math.min(1.0, t / swell) : 1.0);
+            out[i] = (short) Math.round(32767 * Math.max(-1.0, Math.min(1.0, v)));
+        }
+        return out;
+    }
+
+    /** The same recording with silence put in front of it. */
+    static short[] late(short[] sound, int silence) {
+        short[] out = new short[sound.length + silence];
+        System.arraycopy(sound, 0, out, silence, sound.length);
+        return out;
+    }
+
     static void blastChecks() {
         float stone = WaveGrid.admittanceFor(0.02);
         int size = 33, tall = 21, floor = 9;
@@ -819,6 +837,42 @@ public class SelfTest {
         check("blast: a bell is not", !BlastWave.isBlast("minecraft:block.bell.use", 2f, true), "");
         check("blast: an unknown sound from another mod counts if it is loud enough", BlastWave.isBlast("somemod:cannon.fire", 6f, true), "");
         check("blast: music never counts", !BlastWave.isBlast("minecraft:music_disc.cat", 4f, false), "");
+
+        // ---- telling a bang by listening to it
+        int rate = 44100;
+        SoundShape.Measure boom = SoundShape.measure(tone(rate, 1.5, 60, 0.5, 0.3, 0), 1, rate);
+        SoundShape.Measure click = SoundShape.measure(tone(rate, 0.3, 3000, 0.8, 0.005, 0), 1, rate);
+        SoundShape.Measure swell = SoundShape.measure(tone(rate, 1.5, 60, 0.8, 100, 0.5), 1, rate);
+        SoundShape.Measure thump = SoundShape.measure(tone(rate, 0.5, 100, 0.15, 0.08, 0), 1, rate);
+        check("shape: a low boom is sudden and has bass", boom.sudden() > 0.99 && boom.bass() > 0.15 && boom.bass() < 0.35,
+                String.format("sudden %.2f bass %.3f", boom.sudden(), boom.bass()));
+        check("shape: a click is sudden but has no bass", click.sudden() > 0.99 && click.bass() < 0.01, String.format("bass %.4f", click.bass()));
+        check("shape: a swelling tone has bass but is not sudden", swell.sudden() == 0.0 && swell.bass() > 0.1,
+                String.format("attack %.0f ms bass %.3f", swell.attack() * 1000, swell.bass()));
+        check("shape: silence measures as nothing", SoundShape.measure(new short[rate], 1, rate).bang(4f) == 0.0, "");
+        check("shape: starting late makes no difference",
+                Math.abs(SoundShape.measure(late(tone(rate, 1.5, 60, 0.5, 0.3, 0), rate / 5), 1, rate).bass() - boom.bass()) < 0.01, "");
+        short[] both = new short[2 * rate * 3 / 2];
+        short[] one = tone(rate, 1.5, 60, 0.5, 0.3, 0);
+        for (int i = 0; i < one.length; i++) { both[2 * i] = one[i]; both[2 * i + 1] = one[i]; }
+        check("shape: the same sound on two channels measures the same", Math.abs(SoundShape.measure(both, 2, rate).bass() - boom.bass()) < 0.005, "");
+        check("shape: and so it does recorded at half the rate",
+                Math.abs(SoundShape.measure(tone(rate / 2, 1.5, 60, 0.5, 0.3, 0), 1, rate / 2).bass() - boom.bass()) < 0.01, "");
+
+        check("bang: the boom at an explosion's volume is a full bang", boom.bang(4f) == 1.0, "" + boom.bang(4f));
+        check("bang: at a quarter of that volume it is none", boom.bang(1f) == 0.0, "" + boom.bang(1f));
+        double part = boom.bang(2.5f);
+        check("bang: in between it is a part-bang", part > 0.1 && part < 0.9, "" + part);
+        check("bang: a click is none however loud", click.bang(64f) == 0.0, "");
+        check("bang: a swelling horn is none however loud", swell.bang(64f) == 0.0, "");
+        check("bang: a quiet thump is none", thump.bang(1f) == 0.0, "");
+        check("bang: measured, a loud horn from another mod no longer counts", BlastWave.bang("somemod:horn", 16f, true, swell) == 0.0, "");
+        check("bang: measured, a cannon from another mod counts", BlastWave.bang("somemod:cannon.fire", 6f, true, boom) == 1.0, "");
+        check("bang: not measured, the cannon still counts by loudness", BlastWave.bang("somemod:cannon.fire", 6f, true, null) == 1.0, "");
+        check("bang: thunder counts by name even though it swells", BlastWave.bang("minecraft:entity.lightning_bolt.thunder", 10000f, true, swell) == 1.0, "");
+        check("bang: a smaller bang makes a smaller blast wave",
+                BlastWave.copies(new double[]{0.9, 0.9, 0.9, 0.9}, 0.8, 1.0 * 0.5)[0] < BlastWave.copies(new double[]{0.9, 0.9, 0.9, 0.9}, 0.8, 1.0)[0], "");
+        check("bang: music never counts, measured or not", BlastWave.bang("somemod:song", 6f, false, boom) == 0.0, "");
     }
 
     /** Automatic Quality: steps down fast, up slowly, and learns when stepping up was a mistake. */

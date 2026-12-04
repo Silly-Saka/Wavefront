@@ -63,6 +63,20 @@ public final class Platform {
         };
     }
 
+    /**
+     * Opens one of the game's files, such as "minecraft:sounds/random/explode1.ogg", from
+     * wherever it currently comes from: the game itself, a mod or a resource pack.
+     */
+    public static java.io.InputStream open(String name) throws java.io.IOException {
+        //? if >=1.21.11 {
+        net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.tryParse(name);
+        //?} else {
+        /*net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(name);
+        *///?}
+        if (id == null) throw new java.io.FileNotFoundException(name);
+        return Minecraft.getInstance().getResourceManager().open(id);
+    }
+
     /** Shows the player a line of text: above the hotbar, or in chat. */
     public static void tell(Component text, boolean aboveHotbar) {
         Minecraft client = Minecraft.getInstance();
@@ -85,6 +99,7 @@ public final class Platform {
         boolean text = net.minecraft.locale.Language.getInstance().has("wavefront.screen.title");
         com.redsmods.wavefront.WavefrontMod.DEBUG_LOGGER.info("Wavefront: sound hooks ready; settings text {}; sound timing {}",
                 text ? "loaded" : "NOT FOUND", SoundClock.describe());
+        SoundMeasures.reportStartUp();
     }
 
     /** The picture the game uses for this block's breaking particles: in practice, its main texture. */

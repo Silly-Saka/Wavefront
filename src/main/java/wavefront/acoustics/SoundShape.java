@@ -5,8 +5,12 @@ package wavefront.acoustics;
  * sounds by listening to it rather than by reading its name.
  *
  * Three things make a bang: it is sudden (full loudness almost at once), it has bass (the low
- * rumble is what rolls round a room afterwards), and it is loud. A footstep is sudden but has
- * little bass and is quiet; a growl has bass but builds up slowly; an explosion has all three.
+ * rumble is what rolls round a room afterwards), and it is powerful. A footstep is sudden but
+ * has little bass; a growl or a horn has bass but builds up slowly; an explosion has all three.
+ *
+ * One kind of sound this cannot judge is a long rumble such as thunder heard from far off: it
+ * swells instead of cracking, so it does not measure as sudden. Those are still known by name
+ * (see BlastWave).
  */
 public final class SoundShape {
     private SoundShape() {}
@@ -20,12 +24,21 @@ public final class SoundShape {
     /** Bass is added up over this long (seconds) from where the sound starts. */
     public static final double WINDOW = 0.25;
     /**
-     * Bass loudness (0..1, a full-scale 60 Hz tone is 0.7) under which a sound is no bang at
-     * all, and at which it is fully one. In between it counts for part. Set from measurements
-     * of the game's own sounds: its explosions come out between 0.14 and 0.30, a footstep on
-     * stone or the click of a button under 0.01.
+     * How powerful a sound's bass has to be before it counts as a bang at all, and at which it
+     * fully counts. In between it counts for part. "Power" here is the bass loudness of the
+     * recording (0..1; a full-scale 60 Hz tone is about 0.65) times the volume the game plays
+     * it at. Recordings are all made about equally loud, so the volume is the game's only way
+     * of saying that an explosion is a bigger thing than a chest lid: it plays the first at 4
+     * and the second at 0.5.
+     *
+     * Set from measurements of all 4,319 of the game's own sounds (Minecraft 1.21.11): its four
+     * explosion recordings have a bass of 0.21 to 0.25, so 0.82 to 1.0 at their volume of 4.
+     * Other bass, for comparison, before volume: a zombie pounding on a wooden door 0.25 to
+     * 0.30, a note block's bass drum 0.17, a chest lid 0.14, a footstep on stone 0.02. Those
+     * are played at lower volumes, so the door and the drum come out as part-bangs at most
+     * and the others as none.
      */
-    public static final double BASS_QUIET = 0.03, BASS_LOUD = 0.10;
+    public static final double POWER_QUIET = 0.4, POWER_LOUD = 0.8;
     /** A recording never louder than this (of full scale) is treated as silence. */
     private static final double SILENT = 0.01;
 
@@ -42,14 +55,10 @@ public final class SoundShape {
             return clamp((ATTACK_SLOW - attack) / (ATTACK_SLOW - ATTACK_FAST));
         }
 
-        /**
-         * How much of a bang this sound is when played at the given volume: 0 for none, 1 for
-         * fully. (A volume above 1 makes a sound carry further in the game, not play louder,
-         * so it counts as 1.)
-         */
+        /** How much of a bang this sound is when played at the given volume: 0 for none, 1 for fully. */
         public double bang(float volume) {
-            double loudBass = bass * Math.max(0.0, Math.min(1.0, volume));
-            return sudden() * clamp((loudBass - BASS_QUIET) / (BASS_LOUD - BASS_QUIET));
+            double power = bass * Math.max(0.0, volume);
+            return sudden() * clamp((power - POWER_QUIET) / (POWER_LOUD - POWER_QUIET));
         }
     }
 

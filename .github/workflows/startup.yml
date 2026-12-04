@@ -93,7 +93,7 @@ jobs:
             for i in $(seq 1 100); do
               sleep 3
               if ! kill -0 $RUNNING 2>/dev/null; then break; fi
-              if grep -q "Wavefront: sound hooks ready" client.log 2>/dev/null \
+              if grep -q "Wavefront: sound hooks ready" client.log 2>/dev/null && grep -q "Wavefront: sound measuring" client.log \
                  && grep -rqs "playAtScheduledTime" run/.mixin.out versions/${{ matrix.target }}/run/.mixin.out; then
                 echo "The mod has reported in and every hook is there; stopping the game"
                 sleep 5
@@ -125,6 +125,9 @@ jobs:
           if grep -E "Unable to load languages" client.log; then echo "The language file could not be read"; exit 1; fi
           grep -E "Sound engine started" client.log || { echo "The sound engine did not start"; exit 1; }
           grep -E "Wavefront: sound hooks ready; settings text loaded" client.log || { echo "The mod's text for the settings screen was not found"; grep -n "Wavefront: " client.log | head -5; exit 1; }
+          # The mod opens one of the game's sound files at start-up and measures it. This shows that
+          # reading sound files works on this version, and that an explosion still measures as a bang.
+          grep -E "Wavefront: sound measuring ready .*a full bang: yes" client.log || { echo "The mod could not read and measure a sound file"; grep -n "sound measuring" client.log | head -5; exit 1; }
           if grep -E "^\s+at (com\.redsmods\.wavefront|wavefront)\." client.log | head -5 | grep .; then echo "The mod's own code threw an error"; exit 1; fi
           # Every class the hooks changed was written out while the game ran. Look through them for
           # the mod's own additions. (The classes are found by what is in them, not by name, because

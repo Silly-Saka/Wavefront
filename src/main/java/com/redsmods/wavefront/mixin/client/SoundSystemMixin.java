@@ -96,6 +96,8 @@ public abstract class SoundSystemMixin {
 
                 // Wavefront: a footstep or a growl stays put, but whoever made it may be running.
                 wavefront.mc.Doppler.noteMaker(client.level, sound, soundPos);
+                // Wavefront: has the sound's recording listened to, in the background, to see whether it is a bang.
+                wavefront.mc.SoundMeasures.want(sound);
 
                 // Get sound ID
                 String soundId = wavefront.mc.Platform.soundName(sound);
@@ -288,6 +290,7 @@ public abstract class SoundSystemMixin {
 
     @Inject(method = "destroy()V", at = @At("HEAD"))
     private void onAudioEngineStop(CallbackInfo ci) {
+        wavefront.mc.SoundMeasures.save();
         try {
             fxHandler.cleanupEFXResources();
         } catch (Throwable t) {
@@ -325,6 +328,7 @@ public abstract class SoundSystemMixin {
         fxHandler.efxInitialized = false;
         fxHandler.initializeReverb();
         wavefront.mc.SoundClock.reset();
+        wavefront.mc.SoundMeasures.reset();
         wavefront.mc.Doppler.reset();
         wavefront.mc.ListenerState.reset();
         wavefront.mc.Platform.reportStartUp();
