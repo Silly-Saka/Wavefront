@@ -92,6 +92,7 @@ public final class BassLayer {
     private static Vec3 attemptAt = Vec3.ZERO;
     private static long attemptNanos;
     private static int attemptDetail, attemptRange;
+    private static boolean attemptBlast;
 
     /** How long the last run took, in milliseconds, for the debug line. */
     public static volatile float lastMillis = 0f;
@@ -126,7 +127,8 @@ public final class BassLayer {
         long now = System.nanoTime();
         if (now - wantedAt > IDLE_NANOS) return;
         int detail = Math.max(1, Math.min(3, cfg.waveDetail)), range = Math.max(8, Math.min(48, cfg.waveRange));
-        boolean due = attemptLevel != level || attemptDetail != detail || attemptRange != range
+        boolean blast = cfg.blastWave && cfg.blastStrength > 0f;
+        boolean due = attemptLevel != level || attemptDetail != detail || attemptRange != range || attemptBlast != blast
                 || attemptAt.distanceToSqr(listener) > MOVE * MOVE || now - attemptNanos > REFRESH_NANOS;
         if (!due || !running.compareAndSet(false, true)) return;
         attemptLevel = level;
@@ -134,12 +136,15 @@ public final class BassLayer {
         attemptNanos = now;
         attemptDetail = detail;
         attemptRange = range;
+        attemptBlast = blast;
         int started = generation.get();
         CONTROL.execute(() -> {
             try {
                 long begin = System.nanoTime();
-                BassField field = compute(level, listener, detail, range);
-                lastMillis = (System.nanoTime() - begin) / 1e6f;
+                BassField field = compute(level, listener, detail, range, blast);
+                long took = System.nanoTime() - begin;
+                lastMillis = took / 1e6f;
+                Timings.background(took);
                 if (started == generation.get()) made = new Made(field, level);
             } catch (Throwable t) {
                 if (!warned) {
@@ -154,7 +159,7 @@ public final class BassLayer {
 
     // ------------------------------------------------------------------ one run
 
-    private static BassField compute(Level level, Vec3 listener, int detail, int range) {
+    private static BassField compute(Level level, Vec3 listener, int detail, int range, boolean blast) {
         AcousticDatabase db = AcousticSolver.database();
         if (db == null) return null;
         BlockPos head = BlockPos.containing(listener);
@@ -164,16 +169,23 @@ public final class BassLayer {
         int ox = head.getX() - range, oy = head.getY() - up, oz = head.getZ() - range;
         int bx = 2 * range + 1, by = 2 * up + 1, bz = 2 * range + 1;
         // Detail 1: 63 Hz on 1 m cells. Detail 2: plus 125 Hz on half-metre cells. Detail 3: both on half-metre cells.
-        WaveGrid coarse = detail >= 3 ? null : new WaveGrid(ox, oy, oz, bx, by, bz, 1);
+        // The blast wave needs a run that goes on for half a second longer. That is always done on
+        // 1 m cells at 63 Hz, where it is cheap, so detail 3 gets a coarse grid just for it.
+        WaveGrid coarse = detail >= 3 && !blast ? null : new WaveGrid(ox, oy, oz, bx, by, bz, 1);
         WaveGrid fine = detail >= 2 ? new WaveGrid(ox, oy, oz, bx, by, bz, 2) : null;
         copyBlocks(level, db, coarse, fine, ox, oy, oz, bx, by, bz);
 
         int threads = detail >= 3 ? MAX_THREADS : Math.max(1, Math.min(4, MAX_THREADS / 2));
-        if (coarse == null) return fine.solveAll(listener.x, listener.y, listener.z, 2, threads, RUNNER);
-        BassField.Layer low = coarse.solve(0, listener.x, listener.y, listener.z, threads, RUNNER);
+        if (detail >= 3) {
+            BassField field = fine.solveAll(listener.x, listener.y, listener.z, 2, threads, RUNNER);
+            if (field != null && coarse != null) field.withBlast(coarse.solve(0, listener.x, listener.y, listener.z, threads, RUNNER, true));
+            return field;
+        }
+        BassField.Layer low = coarse.solve(0, listener.x, listener.y, listener.z, threads, RUNNER, blast);
         if (low == null) return null; // the listener's head is inside something solid
-        if (fine == null) return new BassField(listener.x, listener.y, listener.z, low);
-        return new BassField(listener.x, listener.y, listener.z, low, fine.solve(1, listener.x, listener.y, listener.z, threads, RUNNER));
+        BassField field = fine == null ? new BassField(listener.x, listener.y, listener.z, low)
+                : new BassField(listener.x, listener.y, listener.z, low, fine.solve(1, listener.x, listener.y, listener.z, threads, RUNNER));
+        return blast ? field.withBlast(low) : field;
     }
 
     /** How one kind of block sits in the wave grid. Worked out once per block state. */

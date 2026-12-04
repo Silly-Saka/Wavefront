@@ -28,14 +28,71 @@ public class Config {
     /** Options that are the player's own and never change with the Quality preset. */
     private static final java.util.Set<String> PERSONAL = java.util.Set.of("qualityPreset", "debug", "reverbTuning",
             "soundBlacklist", "soundTickBlacklist", "volumeMultiplier", "disableFXOnUI", "voicechatReverbSelf",
-            "showSoundPaths", "showBassField", "soundDots", "soundDotAmount", "physicsSubtitles");
+            "showSoundPaths", "showBassField", "soundDots", "soundDotAmount", "physicsSubtitles", "showTimings");
 
+    /** What the player chose: the saved settings with the Quality preset applied. */
     private static volatile Config effective;
+    /** The same, made lighter while Automatic Quality has stepped down. This is what the mod acts on. */
+    private static volatile Config inUse;
+    /** How far Automatic Quality has stepped down: 0, 1 or 2 (see wavefront.config.AutoQuality). */
+    private static volatile int autoLevel = 0;
 
     /** The settings the mod should act on right now. */
     public static Config getInstance() {
-        Config e = effective;
+        Config e = inUse;
         return e != null ? e : refreshEffective();
+    }
+
+    /** The settings as the player chose them, whatever Automatic Quality is doing. For the settings screen. */
+    public static Config chosen() {
+        Config e = effective;
+        if (e == null) {
+            refreshEffective();
+            e = effective;
+        }
+        return e;
+    }
+
+    /** Called by Automatic Quality when it steps down or back up. */
+    public static synchronized void setAutoLevel(int level) {
+        if (level == autoLevel) return;
+        autoLevel = level;
+        refreshEffective();
+    }
+
+    public static int autoLevel() {
+        return autoLevel;
+    }
+
+    /**
+     * The settings made lighter: every setting that costs time is brought down to the Balanced
+     * preset's value (level 1) or the Performance preset's (level 2), unless it is lighter than
+     * that already. Nothing is ever raised, and the saved settings are not touched.
+     */
+    private static Config lighter(Config chosen, int level) {
+        if (level <= 0 || !chosen.autoQuality) return chosen;
+        Config cap = new Config();
+        applyPreset(cap, level >= 2 ? QualityPreset.PERFORMANCE : QualityPreset.BALANCED);
+        Config c = new Config();
+        copyFields(chosen, c, true);
+        copyFields(chosen, c, false);
+        c.raysCast = Math.min(chosen.raysCast, cap.raysCast);
+        c.raysBounced = Math.min(chosen.raysBounced, cap.raysBounced);
+        c.maxRayLength = Math.min(chosen.maxRayLength, cap.maxRayLength);
+        c.tickRate = Math.max(chosen.tickRate, cap.tickRate); // ticks between updates: more is lighter
+        c.diffractionRoutes = Math.min(chosen.diffractionRoutes, cap.diffractionRoutes);
+        c.diffractionRange = Math.min(chosen.diffractionRange, cap.diffractionRange);
+        c.diffractionSearchBudget = Math.min(chosen.diffractionSearchBudget, cap.diffractionSearchBudget);
+        c.searchTimeMs = Math.min(chosen.searchTimeMs, cap.searchTimeMs);
+        c.waveBass = chosen.waveBass && cap.waveBass;
+        c.waveDetail = Math.min(chosen.waveDetail, cap.waveDetail);
+        c.waveRange = Math.min(chosen.waveRange, cap.waveRange);
+        c.structureRange = Math.min(chosen.structureRange, cap.structureRange);
+        c.echoCount = Math.min(chosen.echoCount, cap.echoCount);
+        c.echoRange = Math.min(chosen.echoRange, cap.echoRange);
+        c.echoContinuous = chosen.echoContinuous && cap.echoContinuous;
+        c.echoRough = chosen.echoRough && cap.echoRough;
+        return c;
     }
 
     /** The saved settings: Custom values, chosen Quality and personal options. */
@@ -58,7 +115,9 @@ public class Config {
             e.qualityPreset = saved.qualityPreset;
         }
         effective = e;
-        return e;
+        Config use = lighter(e, autoLevel);
+        inUse = use;
+        return use;
     }
 
     private static void applyPreset(Config c, QualityPreset preset) {
@@ -72,6 +131,7 @@ public class Config {
                 c.diffractionRange = 24;
                 c.diffractionSearchBudget = 3000;
                 c.searchTimeMs = 10;
+                c.autoQuality = true;
                 c.voicechatDoppler = false;
                 c.waveBass = false;
                 c.structureRange = 12;
@@ -88,6 +148,7 @@ public class Config {
                 c.diffractionRange = 32;
                 c.diffractionSearchBudget = 6000;
                 c.searchTimeMs = 25;
+                c.autoQuality = true;
                 c.voicechatDoppler = false;
                 c.waveDetail = 1;
                 c.structureRange = 16;
@@ -125,7 +186,7 @@ public class Config {
     public static synchronized void switchToCustom() {
         Config saved = CONFIG.instance();
         if (saved.qualityPreset == QualityPreset.CUSTOM) return;
-        copyFields(getInstance(), saved, false);
+        copyFields(chosen(), saved, false);
         saved.qualityPreset = QualityPreset.CUSTOM;
         refreshEffective();
     }
@@ -305,6 +366,17 @@ public class Config {
     @CustomDescription("yacl3.config.wavefront:config.waveStrength.description")
     @SerialEntry public float waveStrength = 1.0f;
 
+    @AutoGen(category = "physics", group = "bass")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.blastWave.description")
+    @SerialEntry public boolean blastWave = true;
+
+    @AutoGen(category = "physics", group = "bass")
+    @FloatSlider(min = 0, max = 2, step = 0.05f)
+    @FormatTranslation("wavefront.config.unit.multiplier")
+    @CustomDescription("yacl3.config.wavefront:config.blastStrength.description")
+    @SerialEntry public float blastStrength = 1.0f;
+
     @AutoGen(category = "performance", group = "bass")
     @IntSlider(min = 1, max = 3, step = 1)
     @CustomDescription("yacl3.config.wavefront:config.waveDetail.description")
@@ -368,6 +440,16 @@ public class Config {
     @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
     @CustomDescription("yacl3.config.wavefront:config.showBassField.description")
     @SerialEntry public boolean showBassField = false;
+
+    @AutoGen(category = "quick", group = "main")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.showTimings.description")
+    @SerialEntry public boolean showTimings = false;
+
+    @AutoGen(category = "performance", group = "main")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.autoQuality.description")
+    @SerialEntry public boolean autoQuality = false;
 
     // ===== Voice Chat tab =====
     @AutoGen(category = "voicechat", group = "main")

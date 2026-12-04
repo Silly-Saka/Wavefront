@@ -45,6 +45,17 @@ public final class WaveGrid {
     private static final double QUIET = 1e-5;
     /** Width of the burst in periods of its centre pitch. Gives it roughly an octave of spread. */
     private static final double BURST_PERIODS = 0.45;
+    /**
+     * For the blast wave: after the early part, the energy that keeps arriving is added up in
+     * this many further stretches of time, each ending this many seconds after the early part
+     * does. In the open nothing more arrives. In a tunnel or a room the walls keep sending it back.
+     */
+    public static final double[] LATE_ENDS = {0.09, 0.21, 0.35, 0.51};
+    /**
+     * When the middle of each of those stretches is, in seconds after the sound itself arrives.
+     * (The early part is the burst, about 50 ms long, plus 50 ms; the sound itself is the middle of the burst.)
+     */
+    public static final double[] LATE_MIDDLES = {0.120, 0.225, 0.355, 0.505};
 
     /** Cells per block along each side. */
     public final int n;
@@ -206,12 +217,23 @@ public final class WaveGrid {
      * @return the result for that band, or null if the listener is not in open air inside the grid
      */
     public BassField.Layer solve(int band, double lx, double ly, double lz, int parts, Runner runner) {
+        return solve(band, lx, ly, lz, parts, runner, false);
+    }
+
+    /**
+     * As above. With {@code late} set the run goes on for about half a second longer and also
+     * records how much energy keeps arriving after the early part (see {@link #LATE_ENDS}),
+     * which is what the blast wave is made from. That makes the run several times longer.
+     */
+    public BassField.Layer solve(int band, double lx, double ly, double lz, int parts, Runner runner, boolean late) {
         int source = openCellNear(lx, ly, lz);
         if (source < 0) return null;
         Work work = Work.take(cells);
         try {
-            float[] ratio = simulate(band, source, work, Math.max(1, parts), runner);
-            return new BassField.Layer(this, ratio, usual(ratio, source));
+            if (late) work.wantLate();
+            float[][] lateShare = late ? new float[LATE_ENDS.length][] : null;
+            float[] ratio = simulate(band, source, work, Math.max(1, parts), runner, lateShare);
+            return new BassField.Layer(this, ratio, usual(ratio, source), lateShare);
         } finally {
             Work.give(work);
         }
@@ -226,8 +248,8 @@ public final class WaveGrid {
         try {
             BassField.Layer[] layers = new BassField.Layer[bands];
             for (int b = 0; b < bands; b++) {
-                float[] ratio = simulate(b, source, work, Math.max(1, parts), runner);
-                layers[b] = new BassField.Layer(this, ratio, usual(ratio, source));
+                float[] ratio = simulate(b, source, work, Math.max(1, parts), runner, null);
+                layers[b] = new BassField.Layer(this, ratio, usual(ratio, source), null);
             }
             return new BassField(lx, ly, lz, layers);
         } finally {
@@ -239,6 +261,10 @@ public final class WaveGrid {
     private static final class Work {
         float[] now, other, energy;
         final int[] arrived;
+        /** Energy arriving after the early part, one array per stretch of time. Only made when asked for. */
+        float[][] late;
+        /** Steps after first arrival at which each of those stretches ends; null when they are not wanted this run. */
+        int[] lateEnds;
 
         Work(int cells) {
             now = new float[cells];
@@ -276,11 +302,17 @@ public final class WaveGrid {
             Arrays.fill(SPARE, null);
         }
 
+        void wantLate() {
+            if (late == null) late = new float[LATE_ENDS.length][arrived.length];
+        }
+
         void clear() {
             Arrays.fill(now, 0f);
             Arrays.fill(other, 0f);
             Arrays.fill(energy, 0f);
             Arrays.fill(arrived, -1);
+            lateEnds = null;
+            if (late != null) for (float[] part : late) Arrays.fill(part, 0f);
         }
     }
 
@@ -303,7 +335,8 @@ public final class WaveGrid {
         }
     }
 
-    private float[] simulate(int band, int source, Work work, int parts, Runner runner) {
+    /** @param lateShare if not null, filled with one array per stretch of time after the early part (see LATE_ENDS) */
+    private float[] simulate(int band, int source, Work work, int parts, Runner runner, float[][] lateShare) {
         Burst burst = new Burst(band, n);
         int window = burst.steps + (int) Math.ceil(EARLY_SECONDS / burst.dt);
         int sx = source % px, sy = (source / px) % py, sz = source / pxy;
@@ -313,7 +346,26 @@ public final class WaveGrid {
         float reached = (float) (open.peakTimesDistance * open.peakTimesDistance * QUIET);
 
         work.clear();
+        int[] lateEnds = null;
+        if (lateShare != null) {
+            lateEnds = new int[LATE_ENDS.length];
+            for (int k = 0; k < lateEnds.length; k++) lateEnds[k] = window + (int) Math.ceil(LATE_ENDS[k] / burst.dt);
+            steps += lateEnds[lateEnds.length - 1] - window;
+            work.lateEnds = lateEnds;
+        }
         run(source, steps, window, reached, burst, work, parts, runner, null);
+        if (lateShare != null) {
+            // Each stretch as a share of the early energy at the same cell. Left at zero where the
+            // run ended before the stretch did, or nothing arrived at all.
+            for (int k = 0; k < lateShare.length; k++) {
+                float[] share = new float[cells], part = work.late[k];
+                for (int i = 0; i < cells; i++) {
+                    if (mask[i] == 0 || work.arrived[i] < 0 || work.arrived[i] + lateEnds[k] > steps || work.energy[i] <= 0f) continue;
+                    share[i] = part[i] / work.energy[i];
+                }
+                lateShare[k] = share;
+            }
+        }
 
         float[] ratio = new float[cells];
         Arrays.fill(ratio, Float.NaN);
@@ -411,6 +463,8 @@ public final class WaveGrid {
         final byte[] mask = this.mask;
         final float[] loss = this.loss, energy = work.energy;
         final int[] arrived = work.arrived;
+        final int[] lateEnds = work.lateEnds;
+        final float[][] late = work.late;
         final int px = this.px, pxy = this.pxy;
         for (int z = z0; z <= z1; z++) {
             int dz2 = (z - sz) * (z - sz);
@@ -454,7 +508,17 @@ public final class WaveGrid {
                     } else {
                         other[i] = v;
                     }
-                    if (step - a <= window) energy[i] += v * v;
+                    int age = step - a;
+                    if (age <= window) {
+                        energy[i] += v * v;
+                    } else if (lateEnds != null) {
+                        for (int k = 0; k < lateEnds.length; k++) {
+                            if (age <= lateEnds[k]) {
+                                late[k][i] += v * v;
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -75,6 +75,8 @@ public class RaycastingHelper {
     private static volatile List<CompletableFuture<Void>> soundTasks;
     /** Wavefront: the moment (System.nanoTime) after which this round stops searching for ways round obstacles. */
     private static volatile long roundDeadline = 0L;
+    /** Wavefront: for Show Timings. Set on a worker thread when the sound it is working out ran out of time. */
+    private static final ThreadLocal<Boolean> CUT_SHORT = ThreadLocal.withInitial(() -> false);
     private static int ticksSinceWorld;
 
     // Reverb Stuff
@@ -281,8 +283,15 @@ public class RaycastingHelper {
 
         if(Config.getInstance().usesPermeationPath()) {
             for (AveragedSoundData avgData : muffledAveragedResults.values()) {
-                CompletableFuture<Void> task = CompletableFuture.runAsync(() ->
-                                playMuffled(client, avgData, playerEyePos, 1f, 1f, world, player),
+                CompletableFuture<Void> task = CompletableFuture.runAsync(() -> {
+                            long began = System.nanoTime();
+                            CUT_SHORT.set(false);
+                            try {
+                                playMuffled(client, avgData, playerEyePos, 1f, 1f, world, player);
+                            } finally {
+                                wavefront.mc.Timings.sound(System.nanoTime() - began, CUT_SHORT.get());
+                            }
+                        },
                         getSoundProcessingExecutor());
                 soundTasks.add(task);
             }
@@ -468,6 +477,7 @@ public class RaycastingHelper {
         long deadline = roundDeadline;
         double coupling = wavefront.acoustics.StructureBorne.coupling(wavefront.mc.Platform.soundName(originalSound));
         AcousticSolver.Solved solved = AcousticSolver.solveShared(world, player, playerPos, sourcePos, deadline, coupling);
+        if (solved.partial) CUT_SHORT.set(true);
         // Out of time before the ways round were found. A sound already playing keeps what it has,
         // and is looked at again next round, so it never dips for a moment.
         if (solved.partial && originalSound instanceof RedPermeatedSoundInstance) return;
@@ -514,6 +524,49 @@ public class RaycastingHelper {
 
         queueSound(newSound);
         if (!lateInRound) queueEchoes(world, player, playerPos, sourcePos, originalSound, original, newSound, echoVolume, pitch);
+        queueBlast(world, playerPos, sourcePos, originalSound, original, echoVolume, volume, pitch, solved);
+    }
+
+    /**
+     * Wavefront: the blast wave. For a loud bang, asks the bass simulation how much of its rumble
+     * keeps arriving after the bang itself, and adds that as a few bass-only copies of the sound,
+     * each a little later than the last. In the open there is nothing to add. Between walls the
+     * bang is heard rolling in.
+     *
+     * @param fullVolume the volume the sound was made at
+     * @param volume     the volume it plays at, after the fall-off with distance
+     */
+    private static void queueBlast(Level world, Vec3 playerPos, Vec3 sourcePos, SoundInstance originalSound, SoundInstance original,
+                                   float fullVolume, float volume, float pitch, AcousticSolver.Solved solved) {
+        try {
+            Config cfg = Config.getInstance();
+            if (!cfg.blastWave || !cfg.waveBass || cfg.blastStrength <= 0f || !cfg.soundDelay || !SoundClock.supported()) return;
+            boolean brief = !(original instanceof TickableSoundInstance) && !original.isLooping() && !originalSound.getSound().shouldStream();
+            if (!wavefront.acoustics.BlastWave.isBlast(wavefront.mc.Platform.soundName(original), fullVolume, brief)) return;
+            wavefront.acoustics.BassField field = wavefront.mc.BassLayer.fieldFor(world, playerPos);
+            if (field == null) return;
+            // The bang's own bass at the listener: what gets through the main filter, plus what the bass channel adds.
+            double bass = Math.min(1.0, solved.gain * solved.gainLF + solved.bassSend);
+            float[] copies = wavefront.acoustics.BlastWave.copies(field.late(sourcePos.x, sourcePos.y, sourcePos.z), bass, cfg.blastStrength);
+            int wanted = 0;
+            for (float level : copies) if (level > 0f) wanted++;
+            if (wanted == 0 || !wavefront.mc.Blast.claim(wanted)) return;
+            for (int k = 0; k < copies.length; k++) {
+                if (copies[k] <= 0f) continue;
+                RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(
+                        originalSound.getSound(), originalSound.getSource(), solved.position,
+                        Math.max(0.01f, volume), pitch, original, 1f, 1f);
+                copy.setFixedEcho(true);
+                copy.setBlastCopy(true);
+                copy.setBandGains(0f, 1f, 1f, true); // nothing of it is heard directly: it is there for its bass alone
+                copy.setBassSend(copies[k], true);
+                copy.setSubtitleLook(0f, false); // and it gets no subtitle
+                copy.setDelaySeconds(solved.seconds + (float) wavefront.acoustics.WaveGrid.LATE_MIDDLES[k]);
+                queueSound(copy);
+            }
+        } catch (Exception e) {
+            System.err.println("Error adding the blast wave: " + e.getMessage());
+        }
     }
 
     /** Wavefront: the line shown by the debug setting for each new sound. */

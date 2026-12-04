@@ -490,6 +490,8 @@ public class SelfTest {
         check("no arrivals means silence", silent.gain == 0, "");
 
         waveChecks();
+        blastChecks();
+        autoQualityChecks();
         structureChecks(db);
         extraChecks();
         voiceDopplerChecks();
@@ -759,6 +761,111 @@ public class SelfTest {
         }
         g.build();
         return g;
+    }
+
+    /** The blast wave: nothing in the open, a rolling tail between walls, and never more than the caps allow. */
+    static void blastChecks() {
+        float stone = WaveGrid.admittanceFor(0.02);
+        int size = 33, tall = 21, floor = 9;
+        // Open flat ground.
+        WaveGrid open = new WaveGrid(0, 0, 0, size, tall, size, 1);
+        for (int x = 0; x < size; x++) for (int z = 0; z < size; z++) for (int y = 0; y < floor; y++) open.setFull(x, y, z, stone);
+        open.build();
+        double lx = 16.5, ly = floor + 1.62, lz = 16.5;
+        BassField.Layer plain = open.solve(0, lx, ly, lz, 1, WaveGrid.SERIAL);
+        BassField.Layer late = open.solve(0, lx, ly, lz, 1, WaveGrid.SERIAL, true);
+        BassField without = new BassField(lx, ly, lz, plain), with = new BassField(lx, ly, lz, late).withBlast(late);
+        check("blast: an ordinary run records nothing late", without.late(lx + 6, floor + 0.5, lz) == null, "");
+        near("blast: recording the late part leaves the early part as it was", with.sample(lx + 6, floor + 0.5, lz)[0], without.sample(lx + 6, floor + 0.5, lz)[0], 1e-4);
+        int copies = 0, spots = 0;
+        for (int dx = -11; dx <= 11; dx += 2) for (int dz = -11; dz <= 11; dz += 2) for (int up = 0; up <= 4; up += 2) {
+            double[] shares = with.late(lx + dx, floor + 0.5 + up, lz + dz);
+            if (shares == null) continue;
+            spots++;
+            for (float c : BlastWave.copies(shares, 1.0, 1.0)) if (c > 0) copies++;
+        }
+        check("blast: open ground gives no blast wave anywhere", spots > 100 && copies == 0, "(" + spots + " spots, " + copies + " copies)");
+        check("blast: nothing is said about the outermost blocks", with.late(lx + 15, floor + 0.5, lz) == null, "");
+
+        // A closed stone room, 15 by 5 by 9.
+        WaveGrid room = new WaveGrid(0, 0, 0, size, tall, size, 1);
+        for (int x = 0; x < size; x++) for (int z = 0; z < size; z++) for (int y = 0; y < tall; y++) {
+            boolean air = Math.abs(x - 16) <= 7 && Math.abs(z - 16) <= 4 && y >= floor && y <= floor + 4;
+            if (!air) room.setFull(x, y, z, stone);
+        }
+        room.build();
+        BassField.Layer roomLate = room.solve(0, lx, ly, lz, 1, WaveGrid.SERIAL, true);
+        BassField inRoom = new BassField(lx, ly, lz, roomLate).withBlast(roomLate);
+        double[] shares = inRoom.late(lx + 5, floor + 0.5, lz);
+        check("blast: a stone room keeps the bass coming", shares != null && shares[0] > 0.3 && shares[3] > 0.2,
+                shares == null ? "(nothing)" : String.format("(%.2f %.2f %.2f %.2f)", shares[0], shares[1], shares[2], shares[3]));
+        float[] made = BlastWave.copies(shares, 0.8, 1.0);
+        double energy = 0;
+        boolean capped = made.length == WaveGrid.LATE_ENDS.length;
+        for (float c : made) {
+            energy += c * c;
+            capped &= c > 0 && c <= 0.8f + 1e-6;
+        }
+        check("blast: the room gets every copy, none louder than the bang's own bass", capped, java.util.Arrays.toString(made));
+        check("blast: all copies together stay within the limit", energy <= BlastWave.MOST_ENERGY * 0.8 * 0.8 + 1e-6, String.format("(%.3f)", energy));
+        check("blast: strength 0 gives none", BlastWave.copies(shares, 0.8, 0)[0] == 0f, "");
+        check("blast: half strength gives quieter copies", BlastWave.copies(new double[]{0.4, 0, 0, 0}, 1.0, 0.5)[0] < BlastWave.copies(new double[]{0.4, 0, 0, 0}, 1.0, 1.0)[0], "");
+        check("blast: an unknown spot gives none", BlastWave.copies(null, 0.8, 1.0).length == 0, "");
+
+        check("blast: an explosion is a bang", BlastWave.isBlast("minecraft:entity.generic.explode", 4f, true), "");
+        check("blast: thunder is a bang", BlastWave.isBlast("minecraft:entity.lightning_bolt.thunder", 10000f, true), "");
+        check("blast: a firework blast is a bang", BlastWave.isBlast("minecraft:entity.firework_rocket.large_blast", 20f, true), "");
+        check("blast: a footstep is not", !BlastWave.isBlast("minecraft:block.stone.step", 0.15f, true), "");
+        check("blast: a bell is not", !BlastWave.isBlast("minecraft:block.bell.use", 2f, true), "");
+        check("blast: an unknown sound from another mod counts if it is loud enough", BlastWave.isBlast("somemod:cannon.fire", 6f, true), "");
+        check("blast: music never counts", !BlastWave.isBlast("minecraft:music_disc.cat", 4f, false), "");
+    }
+
+    /** Automatic Quality: steps down fast, up slowly, and learns when stepping up was a mistake. */
+    static void autoQualityChecks() {
+        wavefront.config.AutoQuality.Second fine = new wavefront.config.AutoQuality.Second(0.4, 1.0, 0.02, 60, 60);
+        wavefront.config.AutoQuality.Second heavy = new wavefront.config.AutoQuality.Second(4.0, 9.0, 0.05, 60, 60);
+        wavefront.config.AutoQuality.Second spike = new wavefront.config.AutoQuality.Second(0.5, 20.0, 0.02, 60, 60);
+        wavefront.config.AutoQuality.Second lowFpsNotUs = new wavefront.config.AutoQuality.Second(0.4, 1.0, 0.02, 25, 60);
+        wavefront.config.AutoQuality.Second lowFpsBusy = new wavefront.config.AutoQuality.Second(0.4, 1.0, 0.30, 25, 60);
+        wavefront.config.AutoQuality.Second middling = new wavefront.config.AutoQuality.Second(2.0, 4.0, 0.02, 60, 60);
+        check("auto quality: time on the game thread counts as in the way", wavefront.config.AutoQuality.inTheWay(heavy), "");
+        check("auto quality: so does one long tick", wavefront.config.AutoQuality.inTheWay(spike), "");
+        check("auto quality: low frame rate with the mod idle does not", !wavefront.config.AutoQuality.inTheWay(lowFpsNotUs), "");
+        check("auto quality: low frame rate with the mod busy does", wavefront.config.AutoQuality.inTheWay(lowFpsBusy), "");
+
+        wavefront.config.AutoQuality auto = new wavefront.config.AutoQuality();
+        for (int i = 0; i < 60; i++) auto.next(fine);
+        check("auto quality: stays at full while all is well", auto.level() == 0, "");
+        for (int i = 0; i < 60; i++) auto.next(lowFpsNotUs);
+        check("auto quality: stays at full when the frame rate is low for another reason", auto.level() == 0, "");
+        auto.next(heavy);
+        check("auto quality: one bad second is not enough", auto.level() == 0, "");
+        auto.next(heavy);
+        check("auto quality: two bad seconds step down once", auto.level() == 1, "");
+        for (int i = 0; i < 10; i++) auto.next(heavy);
+        check("auto quality: it never goes below the lightest", auto.level() == 2, "");
+        for (int i = 0; i < 30; i++) auto.next(middling);
+        check("auto quality: neither bad nor calm leaves it where it is", auto.level() == 2, "");
+        for (int i = 0; i < 9; i++) auto.next(fine);
+        check("auto quality: nine calm seconds are not enough to step up", auto.level() == 2, "");
+        auto.next(fine);
+        check("auto quality: ten are", auto.level() == 1, "");
+        auto.next(heavy);
+        auto.next(heavy);
+        check("auto quality: trouble straight after stepping up steps down again", auto.level() == 2, "");
+        check("auto quality: and doubles the wait", auto.waitSeconds() == 20, "(" + auto.waitSeconds() + ")");
+        for (int i = 0; i < 19; i++) auto.next(fine);
+        check("auto quality: so nineteen calm seconds are now not enough", auto.level() == 2, "");
+        auto.next(fine);
+        check("auto quality: twenty are", auto.level() == 1, "");
+        for (int i = 0; i < 100; i++) auto.next(fine);
+        check("auto quality: left alone it climbs back to full", auto.level() == 0, "");
+        check("auto quality: and a step up that held puts the wait back to normal", auto.waitSeconds() == 10, "(" + auto.waitSeconds() + ")");
+        auto.next(heavy);
+        auto.next(heavy);
+        auto.reset();
+        check("auto quality: switching it off goes straight back to full", auto.level() == 0, "");
     }
 
     static void waveChecks() {

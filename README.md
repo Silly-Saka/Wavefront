@@ -38,6 +38,7 @@ YetAnotherConfigLib is no longer needed on any of them.
 - **Sound occlusion** — Walls muffle sounds based on their materials and thickness. Stone, wood, wool, and other blocks affect sound differently.
 - **Sound diffraction** — Sound can travel around corners and through openings instead of being completely blocked.
 - **Better bass** — Low frequencies behave differently from higher frequencies. Sounds behind walls can still have a noticeable thump.
+- **Blast wave** — A loud bang between walls rolls in: its low rumble keeps arriving for about half a second after the bang itself. In the open it doesn't.
 - **Speed of sound** — Distant sounds take time to reach you.
 - **Doppler effect** — Moving sounds can change pitch depending on their movement relative to the player.
 - **Echoes** — Large surfaces can reflect sound, including music and looping sounds.
@@ -59,6 +60,8 @@ There are four quality presets: Performance, Balanced, Realism, and Overkill. In
 Subtitles Follow Sound is on by default and only matters when Minecraft's own Show Subtitles option is on. It keeps the game's subtitle box and wording, so resource packs and other subtitle mods still apply. With sound dots on, each subtitle takes the colour of its dots.
 
 Sound dots have their own row in the settings and are off by default. They work in multiplayer, and nothing is drawn through walls.
+
+Automatic Quality lets the mod run lighter for a while when it is getting in the way of the game, and go back to your settings when things calm down. It is on in the Performance and Balanced presets and off in Realism and Overkill. Show Timings puts one line above the hotbar saying what the mod is costing and what Automatic Quality is doing.
 
 There are also debug options for displaying sound paths and the calculated bass field in-game. These draw through walls, so they only work in singleplayer.
 

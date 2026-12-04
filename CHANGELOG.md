@@ -4,8 +4,11 @@ Each released version has its own heading. Once a version has been uploaded, its
 used again: the next change, however small, goes under a new number. Small fixes raise the last
 number (0.1.1, 0.1.2), new features raise the middle one (0.2.0).
 
-## 0.1.1 (not released yet)
+## 0.2.0 (not released yet)
 
+- Blast Wave (on by default, needs Bass Waves): a loud bang between walls now rolls in. The bass simulation works out how much of the bang's low rumble keeps arriving in the half second after it, and the mod adds that as up to four bass-only repeats. Open ground gets none, and neither does a long straight tunnel with open ends. Applies to explosions, thunder, firework blasts and any other short sound played very loud. Has a strength setting. At most eight repeats play at once.
+- Show Timings: one line above the hotbar, once a second, saying what the mod costs: time on the game's own thread, sounds worked out and how long each took, the last bass run, background processor use, frame rate.
+- Automatic Quality (on in Performance and Balanced, off in Realism and Overkill): when the mod itself is getting in the way of the game, it steps down to no heavier than Balanced, then no heavier than Performance, and steps back up when things calm down. A low frame rate with another cause does not trigger it. Saved settings are never changed.
 - Show Sound Paths and Show Bass Field are greyed out while on a server or in a world opened to LAN, and hovering them says why. Before, they could be switched on there and simply did nothing.
 
 ## 0.1.0

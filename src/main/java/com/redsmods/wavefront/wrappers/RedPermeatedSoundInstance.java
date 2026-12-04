@@ -47,6 +47,8 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
     /** Wavefront: where the sound is heard from when that differs from where it is (listener under water). */
     private double heardX, heardY, heardZ;
     private boolean heardShifted = false;
+    /** Wavefront: a bass-only copy made for the blast wave. Nothing of it is heard directly, and it gets no reverb. */
+    @Getter @lombok.Setter private boolean blastCopy = false;
     /** Wavefront: for an echo copy, which of the six block directions its surface lies in. */
     @Getter @lombok.Setter private int echoDirection = -1;
     /** Wavefront: the echo copies of this sound, kept so they can follow it and stop with it. */
@@ -174,7 +176,7 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
         if (bandMode) {
             fxHandler.applyBandGainsToSource(id, gain, gainLF, gainHF);
             // Sent again every tick while there is any: its fall-off with distance has to follow the listener.
-            float wanted = fixedEcho ? 0f : bassSend;
+            float wanted = fixedEcho && !blastCopy ? 0f : bassSend;
             if (wanted > 0.001f || sentBassSend > 0.001f) {
                 fxHandler.applyBassSendToSource(id, wanted);
                 sentBassSend = wanted;
@@ -295,6 +297,7 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
     public void setSource(int id) {
         sourceSet = true;
         this.id = id;
+        if (blastCopy) wavefront.mc.Blast.started(id, this);
     }
 
     private static float clamp(float a, float b, float c) {

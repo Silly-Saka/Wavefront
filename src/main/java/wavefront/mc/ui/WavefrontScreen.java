@@ -100,7 +100,7 @@ public class WavefrontScreen extends Screen {
 
         out.add(topic(placed, "water", "water", List.of("waterSurfaceStrength", "submergedHearing", "submergedDirection"), List.of()));
 
-        out.add(topic(placed, "bass", "waveBass", List.of("fullBass", "waveStrength", "waveDetail", "waveRange"), List.of()));
+        out.add(topic(placed, "bass", "waveBass", List.of("fullBass", "waveStrength", "waveDetail", "waveRange", "blastWave", "blastStrength"), List.of()));
 
         out.add(topic(placed, "structure", "structureBorne", List.of("structureStrength", "structureRange"), List.of()));
 
@@ -127,10 +127,10 @@ public class WavefrontScreen extends Screen {
                 List.of("voicechatMuffleVolume", "voicechatReverb", "voicechatReverbSelf", "voicechatDoppler"), List.of()));
 
         // General: whatever belongs to no single topic, plus anything not placed above.
-        List<String> general = new ArrayList<>(List.of("physicsSubtitles", "tickRate", "procRange", "maxSounds", "volumeMultiplier", "disableFXOnUI"));
+        List<String> general = new ArrayList<>(List.of("physicsSubtitles", "autoQuality", "tickRate", "procRange", "maxSounds", "volumeMultiplier", "disableFXOnUI"));
         List<String> tools = wavefront.mc.Draw.AVAILABLE
-                ? List.of("debug", "showSoundPaths", "showBassField", "soundBlacklist", "soundTickBlacklist")
-                : List.of("debug", "soundBlacklist", "soundTickBlacklist");
+                ? List.of("debug", "showTimings", "showSoundPaths", "showBassField", "soundBlacklist", "soundTickBlacklist")
+                : List.of("debug", "showTimings", "soundBlacklist", "soundTickBlacklist");
         placed.addAll(general);
         placed.addAll(tools);
         for (String name : settings.keySet()) {
@@ -561,7 +561,7 @@ public class WavefrontScreen extends Screen {
         /** The value in force now (the preset's value while a preset is active). */
         Object get() {
             try {
-                return field.get(Config.getInstance());
+                return field.get(Config.chosen()); // what was chosen, not what Automatic Quality has made of it for now
             } catch (IllegalAccessException e) {
                 throw new IllegalStateException(e);
             }

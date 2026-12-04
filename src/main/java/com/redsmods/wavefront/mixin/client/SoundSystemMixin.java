@@ -134,11 +134,23 @@ public abstract class SoundSystemMixin {
                     shift = At.Shift.AFTER)
     )
     private void onSoundTick(boolean paused, CallbackInfo ci) {
-        // Cast rays from player and detect entities
         Minecraft client = Minecraft.getInstance();
         if(client.level == null || client.player == null) {
             return;
         } // some error occurred
+        // Wavefront: everything the mod does on the game's own thread each tick is timed, for
+        // Show Timings and Automatic Quality.
+        wavefront.mc.Timings.tickBegins();
+        try {
+            wavefront$soundTick(client, paused);
+        } finally {
+            wavefront.mc.Timings.tickEnds();
+        }
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private void wavefront$soundTick(Minecraft client, boolean paused) {
+        // Cast rays from player and detect entities
         double speedOfSound = wavefront.mc.AcousticSolver.speedOfSoundAt(client.level, client.player.getEyePosition());
         wavefront.mc.Doppler.tick(client.player.getEyePosition(), paused, speedOfSound);
         wavefront.mc.ListenerState.tick(speedOfSound);
@@ -174,6 +186,8 @@ public abstract class SoundSystemMixin {
             }
         }
 
+        // Wavefront: the blast wave's bass copies must stay out of the reverb. Forget the finished ones first.
+        wavefront.mc.Blast.tidy(copy -> instanceToChannel.containsKey(copy));
         if (Config.getInstance().reverb)
             updateActiveSources(); // Brute force reverb to ALL sounds
     }
@@ -215,6 +229,7 @@ public abstract class SoundSystemMixin {
         RaycastingHelper.forgetReadySounds(); // sounds worked out for a world being left must not play in the next
         wavefront.mc.BassLayer.clear();
         wavefront.mc.Subtitles.clear();
+        wavefront.mc.Blast.clear();
     }
 
     /**
@@ -241,6 +256,7 @@ public abstract class SoundSystemMixin {
                     // Check if source is playing
                     int state = AL10.alGetSourcei(sourceId, AL10.AL_SOURCE_STATE);
                     if (state == AL10.AL_PLAYING || state == AL10.AL_PAUSED) {
+                        if (wavefront.mc.Blast.dry(sourceId)) continue; // a blast wave copy: bass only, no reverb
                         if (Config.getInstance().legacyReverb == LegacyReverb.VERSION140)
                             fxHandler.applyLegacyReverbToSource(sourceId);
                         else if (Config.getInstance().legacyReverb == LegacyReverb.VERSION100) {
