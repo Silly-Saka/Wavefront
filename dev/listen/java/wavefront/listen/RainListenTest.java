@@ -49,6 +49,7 @@ public class RainListenTest implements FabricClientGameTest {
     private static final double PART_SECONDS = Double.parseDouble(env("WAVEFRONT_LISTEN_SECONDS", "10"));
 
     private int strikes = 0;
+    private final java.util.Set<RedPermeatedSoundInstance> notesSeen = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     /** When each game tick happened, on the sound clock: changes to playing sounds are made once a tick. */
     private PrintWriter tickTimes;
     private PrintWriter markers;
@@ -62,6 +63,8 @@ public class RainListenTest implements FabricClientGameTest {
         int ticks, soundTicks, changes, over1, over3, over6, turns, dulled, heavilyDulled, started;
         double sumAbsDb, roundSum, roundMost;
         int rounds;
+        double holdSum;
+        final List<long[]> noteStarts = new ArrayList<>();
         double lastRound = -1;
         /** When each new rain sound is set to start, on the sound clock. */
         final List<Long> starts = new ArrayList<>();
@@ -299,6 +302,12 @@ public class RainListenTest implements FabricClientGameTest {
         }
         Vec3 ear = client.player.getEyePosition();
         Map<RedPermeatedSoundInstance, double[]> seen = new HashMap<>();
+        // Note blocks: when each new note is set to start, against when the game made it.
+        for (RedPermeatedSoundInstance s : RaycastingHelper.soundPermInstanceMap.values()) {
+            if (s.getSource() != SoundSource.RECORDS || s.isFixedEcho() || !notesSeen.add(s)) continue;
+            st.noteStarts.add(new long[]{s.getStartNanos(), s.getMadeAtNanos()});
+        }
+        st.holdSum += wavefront.mc.SoundRhythm.holdMillis();
         for (RedPermeatedSoundInstance s : RaycastingHelper.soundPermInstanceMap.values()) {
             if (s.getSource() != SoundSource.WEATHER || s.isFixedEcho()) continue;
             if (!client.getSoundManager().isActive(s)) continue;
@@ -403,8 +412,43 @@ public class RainListenTest implements FabricClientGameTest {
         }
     }
 
+    /** How evenly the mod starts the note block's notes (played every 0.4 s), and how long sounds are held. */
+    private void writeRhythm(Path file) {
+        try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
+            w.println("part\thold_ms\tnotes\tmedian_gap_ms\tspread_ms\toff_over_20ms\tworst_off_ms\tstarted_from_made_ms");
+            for (Map.Entry<String, Stats> e : stats.entrySet()) {
+                Stats s = e.getValue();
+                List<long[]> n = new ArrayList<>(s.noteStarts);
+                n.removeIf(x -> x[0] == 0L);
+                n.sort((a, b) -> Long.compare(a[0], b[0]));
+                if (n.size() < 4) continue;
+                List<Double> gaps = new ArrayList<>();
+                double sum = 0, lag = 0;
+                int off = 0;
+                double worst = 0;
+                for (int i = 1; i < n.size(); i++) {
+                    double g = (n.get(i)[0] - n.get(i - 1)[0]) / 1e6;
+                    gaps.add(g);
+                    sum += g;
+                    double o = Math.abs(g - 400);
+                    if (o > 20) off++;
+                    worst = Math.max(worst, o);
+                }
+                for (long[] x : n) if (x[1] != 0L) lag += (x[0] - x[1]) / 1e6;
+                double mean = sum / gaps.size(), var = 0;
+                for (double g : gaps) var += (g - mean) * (g - mean);
+                gaps.sort(null);
+                w.printf(Locale.ROOT, "%s\t%.0f\t%d\t%.0f\t%.0f\t%.0f%%\t%.0f\t%.0f%n", e.getKey(), s.holdSum / Math.max(1, s.ticks), n.size(),
+                        gaps.get(gaps.size() / 2), Math.sqrt(var / gaps.size()), 100.0 * off / gaps.size(), worst, lag / n.size());
+            }
+        } catch (IOException ignored) {
+            // the recording is still there
+        }
+    }
+
     private void writeStats(Path file) {
         writeLoudness(file.resolveSibling("loudness.tsv"));
+        writeRhythm(file.resolveSibling("rhythm.tsv"));
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
             w.println("part\tbunching\tmost_in_100ms\tticks_per_s\tround_ms\tround_most_ms\tplaying\tstarted_per_s\tmean_change_db\tover_1db_per_s\tover_3db_per_s\tover_6db_per_s\tturns_over_15deg_per_s\tdulled\theavily_dulled");
             for (Map.Entry<String, Stats> e : stats.entrySet()) {

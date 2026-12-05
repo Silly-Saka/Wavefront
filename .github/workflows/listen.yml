@@ -96,6 +96,8 @@ jobs:
           column -t -s $'\t' listen-out/sounds.tsv 2>/dev/null || cat listen-out/sounds.tsv
           echo "==== how loud each new rain sound is (as worked out: volume, filter and distance), against what vanilla would give it"
           column -t -s $'\t' listen-out/loudness.tsv 2>/dev/null || cat listen-out/loudness.tsv
+          echo "==== when the mod starts each note-block note (they are made every 400 ms)"
+          column -t -s $'\t' listen-out/rhythm.tsv 2>/dev/null || cat listen-out/rhythm.tsv
           # A small copy of the recording to listen to.
           ffmpeg -v error -y -i listen-out/game.wav -c:a libvorbis -q:a 5 listen-out/game.ogg
           ls -l listen-out listen-out/analysis
