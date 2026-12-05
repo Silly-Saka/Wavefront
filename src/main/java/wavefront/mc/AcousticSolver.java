@@ -463,12 +463,12 @@ public final class AcousticSolver {
         for (int b = 0; b < Bands.COUNT; b++) arrival.energy[b] *= kept;
     }
 
-    /** The speed of sound where the listener is, for the Doppler shift: 343 in air, about 1447 under water. */
+    /** The speed of sound where the listener is, for the Doppler shift: about 343 in air (more in warm air, less in cold), about 1447 under water. */
     public static double speedOfSoundAt(Level level, Vec3 point) {
         AcousticDatabase db = database();
-        if (db == null || !Config.getInstance().water) return Medium.AIR.speed;
+        if (db == null || !Config.getInstance().water) return wavefront.acoustics.Atmosphere.speed();
         Medium medium = mediumAt(level, db, new BlockPos.MutableBlockPos(), point.x, point.y, point.z);
-        return medium == null ? Medium.AIR.speed : medium.speed;
+        return medium == null || medium == Medium.AIR ? wavefront.acoustics.Atmosphere.speed() : medium.speed;
     }
 
     /**
@@ -689,7 +689,7 @@ public final class AcousticSolver {
         Medium listenerIn = cfg.water ? mediumAt(level, db, new BlockPos.MutableBlockPos(), listener.x, listener.y, listener.z) : Medium.AIR;
         boolean wet = cfg.water && (isFluid(listenerIn)
                 || isFluid(mediumAt(level, db, new BlockPos.MutableBlockPos(), source.x, source.y, source.z)));
-        double straightSeconds = wet ? media(level, db, src, lis).seconds() : straight / Medium.AIR.speed;
+        double straightSeconds = wet ? media(level, db, src, lis).seconds() : straight / wavefront.acoustics.Atmosphere.speed();
 
         for (Direction direction : ECHO_DIRECTIONS) {
             int axis = direction.getAxis().ordinal();
@@ -750,7 +750,7 @@ public final class AcousticSolver {
             surface[v] += column % 5 - 2;
             surface[axis] = behind + sign * depths[column];
             AcousticMaterial material = info(db, level.getBlockState(new BlockPos(surface[0], surface[1], surface[2]))).material;
-            double seconds = reflection.pathLength / Medium.AIR.speed, airShare = 1.0, crossingLoss = 0.0;
+            double seconds = reflection.pathLength / wavefront.acoustics.Atmosphere.speed(), airShare = 1.0, crossingLoss = 0.0;
             if (wet) {
                 MediaPath path = media(level, db, src, off, lis);
                 seconds = path.seconds();

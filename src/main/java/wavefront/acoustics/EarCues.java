@@ -22,7 +22,7 @@ public final class EarCues {
      * amount (1).
      */
     public static double sidewaysKept(double speedOfSound, double strength) {
-        double real = Math.min(1.0, Bands.SPEED_OF_SOUND / Math.max(1.0, speedOfSound));
+        double real = Math.min(1.0, Atmosphere.speed() / Math.max(1.0, speedOfSound));
         double s = Math.max(0.0, Math.min(1.0, strength));
         return 1.0 + (real - 1.0) * s;
     }

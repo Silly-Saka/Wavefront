@@ -29,6 +29,15 @@ public final class Platform {
         *///?}
     }
 
+    /** The time of day in ticks: 0 is 6 in the morning, 6000 noon, 18000 midnight. */
+    public static long dayTime(net.minecraft.world.level.Level level) {
+        //? if >=26.1 {
+        return level.getDefaultClockTime();
+        //?} else {
+        /*return level.getDayTime();
+        *///?}
+    }
+
     /** A sound's name, such as "minecraft:block.stone.step". */
     public static String soundName(SoundInstance sound) {
         //? if >=1.21.11 {

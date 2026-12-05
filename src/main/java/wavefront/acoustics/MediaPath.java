@@ -36,14 +36,14 @@ public final class MediaPath {
             crossings++;
         }
         current = medium;
-        seconds += metres / medium.speed;
+        seconds += metres / (medium == Medium.AIR ? Atmosphere.speed() : medium.speed);
         length += metres;
         if (medium == Medium.AIR) airLength += metres;
     }
 
     /** Travel time for the whole path. A path that never left solid blocks is timed as air. */
     public double seconds() {
-        return seconds + pending / Medium.AIR.speed;
+        return seconds + pending / Atmosphere.speed();
     }
 
     public double length() {

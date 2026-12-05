@@ -10,7 +10,7 @@ package wavefront.acoustics;
 public final class AirAbsorption {
     private AirAbsorption() {}
 
-    /** Loss in dB per metre for each band, at 20 C and 50 % relative humidity. */
+    /** Loss in dB per metre for each band, at 20 C and 50 % relative humidity (standard air). */
     public static final double[] DB_PER_METRE = new double[Bands.COUNT];
 
     static {
@@ -37,13 +37,15 @@ public final class AirAbsorption {
     }
 
     /**
-     * Applies air absorption over {@code metres} to a set of band energies, in place.
-     * {@code strength} scales the loss: 1 is real air, 0 turns it off, higher exaggerates it.
+     * Applies air absorption over {@code metres} to a set of band energies, in place, for the
+     * air as it is now (see {@link Atmosphere}). {@code strength} scales the loss: 1 is real air,
+     * 0 turns it off, higher exaggerates it.
      */
     public static void apply(double[] energy, double metres, double strength) {
         if (strength <= 0 || metres <= 0) return;
+        double[] table = Atmosphere.now().dbPerMetre;
         for (int b = 0; b < Bands.COUNT; b++) {
-            energy[b] *= Bands.dbToEnergy(DB_PER_METRE[b] * metres * strength);
+            energy[b] *= Bands.dbToEnergy(table[b] * metres * strength);
         }
     }
 }

@@ -28,7 +28,7 @@ public final class Propagation {
             this.energy = energy;
             this.length = Math.max(length, 0.1);
             this.from = from;
-            this.seconds = this.length / Bands.SPEED_OF_SOUND;
+            this.seconds = this.length / Atmosphere.speed();
             this.airLength = this.length;
         }
     }

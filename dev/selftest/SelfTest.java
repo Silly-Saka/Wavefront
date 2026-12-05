@@ -361,6 +361,50 @@ public class SelfTest {
         check("a distant sound in plain view keeps its volume and loses a little treble", distant.gain > 0.94 && distant.gainHF < 0.75 && distant.gainHF > 0.55,
                 String.format("(gain %.3f, gainHF %.3f)", distant.gain, distant.gainHF));
 
+        // ---------------- the air: biome, weather and time of day
+        double[] plainsDay = Climate.air(0.8, 0.4, 1.0, 0.0, false);
+        near("plains on a clear afternoon is about 19 C", plainsDay[0], 19.1, 0.2);
+        near("and about 49 % humidity", plainsDay[1], 49.0, 0.5);
+        near("the game's snow line is freezing", Climate.celsius(Climate.SNOW_LINE), 0.0, 1e-9);
+        near("desert air is capped at 35 C", Climate.celsius(2.0), 35.0, 1e-9);
+        near("frozen peaks are held at -20 C, where the absorption formula still holds", Climate.celsius(-0.7), -20.0, 1e-9);
+        double[] plainsNight = Climate.air(0.8, 0.4, 0.0, 0.0, false);
+        check("at night the plains are cooler and damper", plainsNight[0] < plainsDay[0] - 5 && plainsNight[1] > plainsDay[1] + 15,
+                String.format("(%.1f C, %.0f %%)", plainsNight[0], plainsNight[1]));
+        double[] desertNight = Climate.air(2.0, 0.0, 0.0, 0.0, false);
+        near("a desert cools by 12 C at night", desertNight[0], 23.0, 0.1);
+        double[] forestDawn = Climate.air(0.7, 0.8, 0.0, 0.0, false);
+        near("damp forest air reaches 100 % by dawn", forestDawn[1], 100.0, 1e-9);
+        double[] plainsRain = Climate.air(0.8, 0.4, 1.0, 1.0, false);
+        check("rain brings the humidity to 95 % and cools the air", Math.abs(plainsRain[1] - 95.0) < 1e-9 && plainsRain[0] < plainsDay[0],
+                String.format("(%.1f C, %.0f %%)", plainsRain[0], plainsRain[1]));
+        double[] cave = Climate.air(0.8, 0.4, 1.0, 1.0, true);
+        check("underground is cave air: damp, as warm as the day's average", Math.abs(cave[1] - 95.0) < 1e-9 && cave[0] < plainsDay[0],
+                String.format("(%.1f C)", cave[0]));
+        near("warmest at 2 in the afternoon", Climate.warmth(8000), 1.0, 1e-9);
+        near("coldest at 2 at night", Climate.warmth(20000), 0.0, 1e-9);
+        near("sound travels at 331.3 m/s at 0 C", Atmosphere.speedAt(0), 331.3, 1e-9);
+        near("and about 343 m/s at 20 C", Atmosphere.speedAt(20), 343.2, 0.1);
+        Atmosphere.set(plainsDay[0], plainsDay[1]);
+        double[] dryAir = new double[Bands.COUNT];
+        java.util.Arrays.fill(dryAir, 1.0);
+        AirAbsorption.apply(dryAir, 100, 1.0);
+        Atmosphere.set(plainsRain[0], plainsRain[1]);
+        double[] wetAir = new double[Bands.COUNT];
+        java.util.Arrays.fill(wetAir, 1.0);
+        AirAbsorption.apply(wetAir, 100, 1.0);
+        check("over 100 blocks rain lets about 4 dB more of 8 kHz through than a clear plains day",
+                Bands.energyToDb(dryAir[7]) - Bands.energyToDb(wetAir[7]) > 3.5 && Bands.energyToDb(dryAir[7]) - Bands.energyToDb(wetAir[7]) < 5.0,
+                String.format("(%.1f against %.1f dB)", Bands.energyToDb(dryAir[7]), Bands.energyToDb(wetAir[7])));
+        Atmosphere.set(-20, 50);
+        Propagation.Arrival coldArrival = Propagation.straight(new double[]{100, 0, 0}, 100, Bands.zeros());
+        Atmosphere.set(35, 25);
+        Propagation.Arrival hotArrival = Propagation.straight(new double[]{100, 0, 0}, 100, Bands.zeros());
+        check("100 blocks take longer in cold air than in hot", coldArrival.seconds > hotArrival.seconds + 0.02,
+                String.format("(%.0f against %.0f ms)", coldArrival.seconds * 1000, hotArrival.seconds * 1000));
+        Atmosphere.reset();
+        near("standard air is back afterwards", Atmosphere.speed(), Bands.SPEED_OF_SOUND, 1e-9);
+
         // ---------------- distinct echoes
         Echo.Reflection cliff = Echo.reflect(new double[]{0, 1, 0}, new double[]{2, 1, 0}, 0, 20.0);
         near("echo off a wall 20 away: path length", cliff.pathLength, 38.0, 1e-9);

@@ -146,6 +146,7 @@ public final class Timings {
                                 + (Voices.resting() ? " resting" : ""),
                         // With many playing, what most of them are.
                         voices >= 40 ? "most: " + Voices.most(3) : "",
+                        LocalAir.describe(),
                         String.format("game %.1f ms/tick (worst %.1f)", gameMs, worst),
                         String.format("%d sounds, %.1f ms each, %d cut short", sounds, soundMs, cutShort),
                         String.format("held %.0f ms", SoundRhythm.holdMillis()),

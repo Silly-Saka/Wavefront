@@ -243,7 +243,7 @@ public final class StructureBorne {
             energy[b] = Math.min(1.0, Bands.dbToEnergy(BASE_DB + TILT_DB[b] + crossings + lost[b] - gained));
         }
         double solid = Math.max(0.5, last.blocks);
-        return new Path(energy, point, solid, air, solidSeconds + air / Bands.SPEED_OF_SOUND, cells);
+        return new Path(energy, point, solid, air, solidSeconds + air / Atmosphere.speed(), cells);
     }
 
     private static int sideIndex(int[] side) {

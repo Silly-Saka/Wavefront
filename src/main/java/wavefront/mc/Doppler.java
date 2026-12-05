@@ -27,7 +27,7 @@ public final class Doppler {
         return listenerVelocity;
     }
 
-    /** The speed of sound where the listener's head is: 343 in air, about 1447 under water. */
+    /** The speed of sound where the listener's head is: about 343 in air (it follows the air's temperature), about 1447 under water. */
     public static double speedOfSound() {
         return speedOfSoundNow;
     }

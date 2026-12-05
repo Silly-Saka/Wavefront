@@ -176,6 +176,7 @@ public abstract class SoundSystemMixin {
     private void wavefront$soundTick(Minecraft client, boolean paused) {
         wavefront.mc.SoundRhythm.newTick();
         // Cast rays from player and detect entities
+        wavefront.mc.LocalAir.tick(client.level, client.player, com.redsmods.wavefront.config.Config.getInstance().localAir);
         double speedOfSound = wavefront.mc.AcousticSolver.speedOfSoundAt(client.level, client.player.getEyePosition());
         wavefront.mc.Doppler.tick(client.player.getEyePosition(), paused, speedOfSound);
         wavefront.mc.ListenerState.tick(speedOfSound);
