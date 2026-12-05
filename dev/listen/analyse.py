@@ -113,7 +113,9 @@ def measure(mono, rate):
     peak = diff[:m * win].reshape(m, win).max(axis=1)
     typical = np.median(diff[:m * win].reshape(m, win), axis=1) + 1e-9
     local = np.convolve(typical, np.ones(21) / 21, mode="same")
-    clicks = int(np.sum((peak > 9 * local) & (peak > 0.01)))
+    is_click = (peak > 9 * local) & (peak > 0.01)
+    clicks = int(np.sum(is_click))
+    click_times = (np.nonzero(is_click)[0] * win + np.argmax(diff[:m * win].reshape(m, win), axis=1)[is_click]) / rate
     seconds = len(mono) / rate
     # flutter: how much of the loudness's movement is at 3 to 7 times a second
     env = rms10 - np.mean(rms10)
@@ -128,6 +130,7 @@ def measure(mono, rate):
         "wobble": wobble,
         "dips": dips,
         "clicks_per_s": clicks / seconds,
+        "click_times": click_times,
         "flutter": flutter,
         "rms10": rms10,
     }
@@ -204,6 +207,30 @@ def main():
         five = level[: (len(level) // 5) * 5].reshape(-1, 5).mean(axis=1)[:120]
         line = "".join(shades[int(np.clip((v - usual + 15) / 30 * (len(shades) - 1) + 0.5, 0, len(shades) - 1))] for v in five)
         print(f"{name:28s} |{line}|")
+    # Are the clicks tied to the game's ticks? Playing sounds are changed once a tick, and the
+    # audio library takes the changes in at its next update, so clicks caused by those changes
+    # come soon after a tick. Without that, they fall anywhere in the 50 ms between ticks.
+    ticks_file = Path(markers).with_name("ticks.txt")
+    if ticks_file.exists():
+        tick_times = np.array([float(x) for x in ticks_file.read_text().split()])
+        if len(tick_times) > 10:
+            print()
+            print("when clicks come, counted from the game tick before them (5 ms a column, 0 to 50 ms)")
+            totals = {}
+            for name, m in rows:
+                start = next(st for nm, st, en in parts if nm == name) + 0.5
+                when = m["click_times"] + start
+                idx = np.searchsorted(tick_times, when) - 1
+                ok = idx >= 0
+                since = (when[ok] - tick_times[idx[ok]]) * 1000.0
+                since = since[since < 50]
+                hist = np.histogram(since, bins=10, range=(0, 50))[0]
+                who = "vanilla" if name.startswith("vanilla") else "wavefront"
+                totals[who] = totals.get(who, np.zeros(10)) + hist
+                print(f"{name:34s} " + " ".join(f"{h:3d}" for h in hist))
+            for who, hist in totals.items():
+                share = hist[:4].sum() / max(1, hist.sum())
+                print(f"{'all ' + who:34s} " + " ".join(f"{int(h):3d}" for h in hist) + f"   first 20 ms: {share * 100:.0f}% (40% if not tied to ticks)")
     # The same numbers in a file, for comparing runs.
     with open(out / "measured.tsv", "w") as f:
         f.write("part\tseconds\tlevel_db\twobble_db\tdips\tclicks_per_s\tflutter\n")

@@ -101,6 +101,7 @@ jobs:
             listen-out/markers.txt
             listen-out/sounds.tsv
             listen-out/loudness.tsv
+            listen-out/ticks.txt
             listen-out/analysis
             client.log
           if-no-files-found: warn

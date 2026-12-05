@@ -49,6 +49,8 @@ public class RainListenTest implements FabricClientGameTest {
     private static final double PART_SECONDS = Double.parseDouble(env("WAVEFRONT_LISTEN_SECONDS", "10"));
 
     private int strikes = 0;
+    /** When each game tick happened, on the sound clock: changes to playing sounds are made once a tick. */
+    private PrintWriter tickTimes;
     private PrintWriter markers;
     private String part = "start";
     private final Map<RedPermeatedSoundInstance, double[]> last = new HashMap<>();
@@ -76,6 +78,7 @@ public class RainListenTest implements FabricClientGameTest {
         try {
             Files.createDirectories(out);
             markers = new PrintWriter(Files.newBufferedWriter(out.resolve("markers.txt")), true);
+            tickTimes = new PrintWriter(Files.newBufferedWriter(out.resolve("ticks.txt")), true);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -131,6 +134,7 @@ public class RainListenTest implements FabricClientGameTest {
             mark(context, "-end");
         } finally {
             markers.close();
+            tickTimes.close();
             writeStats(out.resolve("sounds.tsv"));
         }
     }
@@ -246,6 +250,7 @@ public class RainListenTest implements FabricClientGameTest {
     /** One tick's look at every Wavefront rain sound that is still playing. */
     private void look(Minecraft client) {
         if (client.player == null) return;
+        if (tickTimes != null) tickTimes.printf(Locale.ROOT, "%.4f%n", SoundClock.now() / 1e9);
         Stats st = stats.computeIfAbsent(part, k -> new Stats());
         long now = SoundClock.now();
         if (st.ticks == 0) st.firstNanos = now;
