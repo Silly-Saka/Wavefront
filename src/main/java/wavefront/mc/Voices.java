@@ -71,18 +71,29 @@ public final class Voices {
 
     /** The few sounds most of those playing are, shortest names, such as "rain 40, skeleton.ambient echo 12". */
     public static String most(int how) {
-        java.util.List<java.util.Map.Entry<String, Integer>> all = new java.util.ArrayList<>(names.entrySet());
+        // Short names, counted together: "minecraft:entity.skeleton.ambient" and
+        // "minecraft:entity.skeleton.step" are both "skeleton"; "weather.rain.above" is "rain".
+        java.util.Map<String, Integer> shortened = new java.util.HashMap<>();
+        for (java.util.Map.Entry<String, Integer> e : names.entrySet()) {
+            String name = e.getKey();
+            boolean echo = name.endsWith(" (echo)");
+            name = name.replaceAll(" \\(.*\\)$", "");
+            int colon = name.indexOf(':');
+            if (colon >= 0) name = name.substring(colon + 1);
+            for (String common : new String[]{"entity.", "block.", "weather.", "ambient.", "item."}) {
+                if (name.startsWith(common)) name = name.substring(common.length());
+            }
+            int dot = name.indexOf('.');
+            if (dot > 0) name = name.substring(0, dot);
+            if (echo) name += " echo";
+            shortened.merge(name, e.getValue(), Integer::sum);
+        }
+        java.util.List<java.util.Map.Entry<String, Integer>> all = new java.util.ArrayList<>(shortened.entrySet());
         all.sort((a, b) -> b.getValue() - a.getValue());
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < Math.min(how, all.size()); i++) {
-            String name = all.get(i).getKey().replace(" (vanilla)", "").replace(" (", " ").replace(")", "");
-            int colon = name.indexOf(':');
-            if (colon >= 0) name = name.substring(colon + 1);
-            for (String common : new String[]{"entity.", "block.", "weather.", "ambient."}) {
-                if (name.startsWith(common)) name = name.substring(common.length());
-            }
             if (out.length() > 0) out.append(", ");
-            out.append(name).append(' ').append(all.get(i).getValue());
+            out.append(all.get(i).getKey()).append(' ').append(all.get(i).getValue());
         }
         return out.toString();
     }

@@ -136,13 +136,13 @@ public final class Timings {
             Voices.forTimings = chosen.showTimings;
             if (chosen.showTimings) {
                 String quality = !chosen.autoQuality ? "off" : level == 0 ? "full" : level == 1 ? "lighter" : "lightest";
-                // Most useful first. Whatever does not fit across the screen is left off the end,
+                // Most useful first. A part that does not fit across the screen is left out (a shorter one after it may still fit),
                 // since the line above the hotbar cannot wrap.
                 String[] parts = {
                         "Wavefront",
                         // Below 100%, the audio is not being mixed fast enough: heard as stutter.
                         (SoundClock.exact() ? String.format("audio %.0f%%, ", Math.min(100.0, audio * 100)) : "")
-                                + String.format("%d voices (%d echoes)", voices, Voices.echoes + Voices.blasts)
+                                + voices + " voices" + (Voices.echoes + Voices.blasts > 0 ? " (" + (Voices.echoes + Voices.blasts) + " echoes)" : "")
                                 + (Voices.resting() ? " resting" : ""),
                         // With many playing, what most of them are.
                         voices >= 40 ? "most: " + Voices.most(3) : "",
@@ -160,7 +160,7 @@ public final class Timings {
                 for (int i = 1; i < parts.length; i++) {
                     if (parts[i].isEmpty()) continue;
                     String longer = line + " | " + parts[i];
-                    if (client.font.width(longer) > room) break;
+                    if (client.font.width(longer) > room) continue; // left out, but a shorter part after it may still fit
                     line = longer;
                 }
                 Platform.tell(Component.literal(line), true);
