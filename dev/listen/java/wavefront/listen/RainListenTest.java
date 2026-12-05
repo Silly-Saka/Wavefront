@@ -52,7 +52,7 @@ public class RainListenTest implements FabricClientGameTest {
     private String part = "start";
     private final Map<RedPermeatedSoundInstance, double[]> last = new HashMap<>();
     private final Map<String, Stats> stats = new LinkedHashMap<>();
-    private static Field gainField, gainHFField;
+    private static Field gainField, gainHFField, bassField;
 
     /** What was seen of Wavefront's rain sounds during one part. */
     private static final class Stats {
@@ -62,6 +62,10 @@ public class RainListenTest implements FabricClientGameTest {
         double lastRound = -1;
         /** When each new rain sound is set to start, on the sound clock. */
         final List<Long> starts = new ArrayList<>();
+        /** For each new rain sound: how loud Wavefront makes it, and how loud vanilla would have. */
+        final List<double[]> loudness = new ArrayList<>();
+        int echoCopies, rainSounds;
+        double bassSum;
         long firstNanos, lastNanos;
     }
 
@@ -79,6 +83,8 @@ public class RainListenTest implements FabricClientGameTest {
             gainField.setAccessible(true);
             gainHFField = RedPermeatedSoundInstance.class.getDeclaredField("gainHF");
             gainHFField.setAccessible(true);
+            bassField = RedPermeatedSoundInstance.class.getDeclaredField("bassSend");
+            bassField.setAccessible(true);
         } catch (ReflectiveOperationException e) {
             gainField = null;
             gainHFField = null;
@@ -92,6 +98,9 @@ public class RainListenTest implements FabricClientGameTest {
             client.options.renderDistance().set(4);
             // Steps up one block are taken by jumping, as a player walking about would.
             client.options.autoJump().set(true);
+            // Automatic Quality would rebuild the settings now and then, undoing the test's changes.
+            Config.setAutoLevel(0);
+            Config.chosen().autoQuality = false;
         });
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -119,6 +128,7 @@ public class RainListenTest implements FabricClientGameTest {
                 }
                 setRhythm(context, true);
                 runParts(context, server, "wavefront");
+                if ("1".equals(env("WAVEFRONT_LISTEN_ISOLATE", ""))) isolate(context, server);
             }
             mark(context, "-end");
         } finally {
@@ -151,6 +161,31 @@ public class RainListenTest implements FabricClientGameTest {
         }
         server.runCommand(String.format(Locale.ROOT, "tp @a %d %d %d", px, sy, pz));
         context.waitTicks(40);
+    }
+
+    /** One feature switched off at a time, standing and sprinting, to see which one makes a difference. */
+    private void isolate(ClientGameTestContext context, TestServerContext server) {
+        String[][] features = {{"echoes"}, {"reverb"}, {"waveBass", "fullBass"}, {"diffraction"}, {"soundDelay"}, {"doppler"}, {"permeation"}};
+        for (String[] off : features) {
+            set(context, off, false);
+            String name = "wavefront-no-" + String.join("-", off);
+            run(context, server, name + "-settle", 1.5, 0f, false, false, false);
+            run(context, server, name + "-still", PART_SECONDS, 0f, false, false, false);
+            run(context, server, name + "-sprint", PART_SECONDS, 180f, true, true, false);
+            set(context, off, true);
+        }
+    }
+
+    private void set(ClientGameTestContext context, String[] fields, boolean value) {
+        context.runOnClient(client -> {
+            for (String f : fields) {
+                try {
+                    Config.class.getField(f).setBoolean(Config.getInstance(), value);
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
     }
 
     private void setRhythm(ClientGameTestContext context, boolean on) {
@@ -248,6 +283,15 @@ public class RainListenTest implements FabricClientGameTest {
                         && wavefront.mc.Platform.soundName(s).contains("rain")) {
                     long at = s.getStartNanos();
                     st.starts.add(at != 0L ? at : now);
+                    // Vanilla: volume 0.2, falling off in a straight line to nothing at 16 blocks
+                    // from where the game put the sound.
+                    Vec3 o = s.getOriginalPosition();
+                    double vanilla = 0.2 * Math.max(0, 1 - ear.distanceTo(o) / 16.0);
+                    double heard = s.getVolume() * gain * Math.max(0, 1 - len / 16.0);
+                    st.loudness.add(new double[]{heard, vanilla});
+                    st.echoCopies += s.getEchoCopies().size();
+                    st.rainSounds++;
+                    st.bassSum += read(bassField, s);
                 }
                 continue;
             }
@@ -293,7 +337,39 @@ public class RainListenTest implements FabricClientGameTest {
         return new double[]{Math.sqrt(var / bins) / Math.max(1e-9, mean), most};
     }
 
+    private static double pct(List<Double> sorted, double p) {
+        if (sorted.isEmpty()) return 0;
+        return sorted.get(Math.min(sorted.size() - 1, (int) Math.floor(p * sorted.size())));
+    }
+
+    private void writeLoudness(Path file) {
+        try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
+            w.println("part\train_sounds\techo_copies_each\tmean_bass_send\theard_p10\theard_p50\theard_p90\theard_max\tvanilla_p10\tvanilla_p50\tvanilla_p90\tsum_heard_vs_vanilla_db");
+            for (Map.Entry<String, Stats> e : stats.entrySet()) {
+                Stats s = e.getValue();
+                if (s.loudness.isEmpty()) continue;
+                List<Double> h = new ArrayList<>(), v = new ArrayList<>();
+                double sh = 0, sv = 0;
+                for (double[] x : s.loudness) {
+                    h.add(x[0]);
+                    v.add(x[1]);
+                    sh += x[0] * x[0];
+                    sv += x[1] * x[1];
+                }
+                h.sort(null);
+                v.sort(null);
+                w.printf(Locale.ROOT, "%s\t%d\t%.2f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.1f%n", e.getKey(), s.rainSounds,
+                        s.echoCopies / (double) Math.max(1, s.rainSounds), s.bassSum / Math.max(1, s.rainSounds),
+                        pct(h, 0.1), pct(h, 0.5), pct(h, 0.9), h.get(h.size() - 1), pct(v, 0.1), pct(v, 0.5), pct(v, 0.9),
+                        10 * Math.log10(Math.max(1e-12, sh) / Math.max(1e-12, sv)));
+            }
+        } catch (IOException ignored) {
+            // the recording is still there
+        }
+    }
+
     private void writeStats(Path file) {
+        writeLoudness(file.resolveSibling("loudness.tsv"));
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
             w.println("part\tbunching\tmost_in_100ms\tticks_per_s\tround_ms\tround_most_ms\thold_ms\tplaying\tstarted_per_s\tmean_change_db\tover_1db_per_s\tover_3db_per_s\tover_6db_per_s\tturns_over_15deg_per_s\tdulled\theavily_dulled");
             for (Map.Entry<String, Stats> e : stats.entrySet()) {

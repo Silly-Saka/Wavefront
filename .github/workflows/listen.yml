@@ -20,6 +20,12 @@ on:
       terrain:
         description: '"flat" ground, or "terraces" (low grassy steps with trees, like a hillside meadow)'
         default: 'terraces'
+      wavefront:
+        description: '"both" plays the mod as it was before the latest change and as it is now; "new" only as it is now'
+        default: 'both'
+      isolate:
+        description: '"1" to also switch features off one at a time'
+        default: ''
 
 jobs:
   listen:
@@ -53,6 +59,8 @@ jobs:
           WAVEFRONT_LISTEN_SECONDS: ${{ inputs.seconds }}
           WAVEFRONT_LISTEN_ONLY: ${{ inputs.only }}
           WAVEFRONT_LISTEN_TERRAIN: ${{ inputs.terrain }}
+          WAVEFRONT_LISTEN_WAVEFRONT: ${{ inputs.wavefront }}
+          WAVEFRONT_LISTEN_ISOLATE: ${{ inputs.isolate }}
         run: |
           mkdir -p listen-out
           export WAVEFRONT_LISTEN_OUT="$PWD/listen-out"
@@ -76,6 +84,8 @@ jobs:
           echo
           echo "==== what Wavefront did to the rain sounds still playing, part by part"
           column -t -s $'\t' listen-out/sounds.tsv 2>/dev/null || cat listen-out/sounds.tsv
+          echo "==== how loud each new rain sound is (as worked out: volume, filter and distance), against what vanilla would give it"
+          column -t -s $'\t' listen-out/loudness.tsv 2>/dev/null || cat listen-out/loudness.tsv
           # A small copy of the recording to listen to.
           ffmpeg -v error -y -i listen-out/game.wav -c:a libvorbis -q:a 5 listen-out/game.ogg
           ls -l listen-out listen-out/analysis
@@ -88,6 +98,7 @@ jobs:
             listen-out/game.ogg
             listen-out/markers.txt
             listen-out/sounds.tsv
+            listen-out/loudness.tsv
             listen-out/analysis
             client.log
           if-no-files-found: warn
