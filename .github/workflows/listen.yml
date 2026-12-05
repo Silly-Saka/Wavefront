@@ -17,6 +17,9 @@ on:
       only:
         description: 'Leave empty for both; "vanilla" or "wavefront" for just one'
         default: ''
+      terrain:
+        description: '"flat" ground, or "terraces" (low grassy steps with trees, like a hillside meadow)'
+        default: 'terraces'
 
 jobs:
   listen:
@@ -49,6 +52,7 @@ jobs:
         env:
           WAVEFRONT_LISTEN_SECONDS: ${{ inputs.seconds }}
           WAVEFRONT_LISTEN_ONLY: ${{ inputs.only }}
+          WAVEFRONT_LISTEN_TERRAIN: ${{ inputs.terrain }}
         run: |
           mkdir -p listen-out
           export WAVEFRONT_LISTEN_OUT="$PWD/listen-out"
@@ -70,26 +74,8 @@ jobs:
           test -s listen-out/game.wav || { echo "No recording was made"; exit 1; }
           python3 dev/listen/analyse.py listen-out/game.wav listen-out/markers.txt listen-out/analysis
           echo
-          echo "==== what Wavefront did to the rain sounds, part by part (per second)"
-          python3 - <<'PY'
-          import csv, collections
-          rows = list(csv.DictReader(open("listen-out/ticks.tsv"), delimiter="\t"))
-          parts = collections.OrderedDict()
-          for r in rows:
-              parts.setdefault(r["part"], []).append(r)
-          print(f"{'part':34s} {'ticks/s':>7s} {'rain':>5s} {'new/s':>6s} {'gone/s':>7s} {'vol':>6s} {'gain':>6s} {'muffled':>8s} {'loud-jumps/s':>13s} {'turn-jumps/s':>13s}")
-          for name, rs in parts.items():
-              if len(rs) < 3:
-                  continue
-              t0, t1 = float(rs[0]["seconds"]), float(rs[-1]["seconds"])
-              secs = max(t1 - t0, 1e-6)
-              f = lambda k: sum(float(r[k]) for r in rs)
-              n = len(rs)
-              rain = f("rain_sounds") / n
-              print(f"{name:34s} {n / secs:7.1f} {rain:5.1f} {f('new') / secs:6.1f} {f('gone') / secs:7.1f} "
-                    f"{f('mean_volume') / n:6.3f} {f('mean_gain') / n:6.3f} {f('muffled') / max(f('rain_sounds'), 1):8.2f} "
-                    f"{f('loudness_jumps') / secs:13.1f} {f('direction_jumps') / secs:13.1f}")
-          PY
+          echo "==== what Wavefront did to the rain sounds still playing, part by part"
+          column -t -s $'\t' listen-out/sounds.tsv 2>/dev/null || cat listen-out/sounds.tsv
           # A small copy of the recording to listen to.
           ffmpeg -v error -y -i listen-out/game.wav -c:a libvorbis -q:a 5 listen-out/game.ogg
           ls -l listen-out listen-out/analysis
@@ -101,7 +87,7 @@ jobs:
           path: |
             listen-out/game.ogg
             listen-out/markers.txt
-            listen-out/ticks.tsv
+            listen-out/sounds.tsv
             listen-out/analysis
             client.log
           if-no-files-found: warn

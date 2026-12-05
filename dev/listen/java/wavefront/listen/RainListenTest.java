@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,23 +33,33 @@ import java.util.Map;
  * to speakers, so the recording is exactly what a player would hear. Each part's start is
  * written down on the audio device's own clock, which is also the position in that file.
  *
- * Alongside, every tick, it writes down what Wavefront is doing to each rain sound: how loud,
- * how dulled, where it is placed. That is for finding the cause of whatever the recording shows.
+ * With WAVEFRONT_LISTEN_TERRAIN=terraces the flat test world is first given low terraces with
+ * grass on them, like a hillside meadow, and the player runs up and down across them.
+ *
+ * Every tick it also looks at what Wavefront is doing to each rain sound still playing: how
+ * loud, how dulled, where it is placed, and how much each of those jumped since the last tick.
  */
 public class RainListenTest implements FabricClientGameTest {
-    /** How long each part lasts, in seconds of sound. */
-    private static final double PART_SECONDS = Double.parseDouble(env("WAVEFRONT_LISTEN_SECONDS", "10"));
-
     private static String env(String name, String otherwise) {
         String value = System.getenv(name);
         return value == null || value.isBlank() ? otherwise : value;
     }
 
+    /** How long each part lasts, in seconds of sound. */
+    private static final double PART_SECONDS = Double.parseDouble(env("WAVEFRONT_LISTEN_SECONDS", "10"));
+
     private PrintWriter markers;
-    private PrintWriter ticks;
     private String part = "start";
     private final Map<RedPermeatedSoundInstance, double[]> last = new HashMap<>();
-    private static Field gainField;
+    private final Map<String, Stats> stats = new LinkedHashMap<>();
+    private static Field gainField, gainHFField;
+
+    /** What was seen of Wavefront's rain sounds during one part. */
+    private static final class Stats {
+        int ticks, soundTicks, changes, over1, over3, over6, turns, dulled, heavilyDulled, started;
+        double sumAbsDb;
+        long firstNanos, lastNanos;
+    }
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -56,16 +67,17 @@ public class RainListenTest implements FabricClientGameTest {
         try {
             Files.createDirectories(out);
             markers = new PrintWriter(Files.newBufferedWriter(out.resolve("markers.txt")), true);
-            ticks = new PrintWriter(Files.newBufferedWriter(out.resolve("ticks.tsv")), true);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        ticks.println("seconds\tpart\tx\ty\tz\train_sounds\tnew\tgone\tmean_volume\tmin_volume\tmean_gain\tmuffled\tloudness_jumps\tdirection_jumps\tall_sounds");
         try {
             gainField = RedPermeatedSoundInstance.class.getDeclaredField("gain");
             gainField.setAccessible(true);
+            gainHFField = RedPermeatedSoundInstance.class.getDeclaredField("gainHF");
+            gainHFField.setAccessible(true);
         } catch (ReflectiveOperationException e) {
             gainField = null;
+            gainHFField = null;
         }
 
         context.runOnClient(client -> {
@@ -73,31 +85,62 @@ public class RainListenTest implements FabricClientGameTest {
             for (SoundSource source : SoundSource.values()) {
                 client.options.getSoundSourceOptionInstance(source).set(1.0);
             }
-            client.options.renderDistance().set(2);
+            client.options.renderDistance().set(4);
+            // Steps up one block are taken by jumping, as a player walking about would.
+            client.options.autoJump().set(true);
         });
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerContext server = world.getServer();
             context.waitTicks(40);
+            if ("terraces".equals(env("WAVEFRONT_LISTEN_TERRAIN", "flat"))) {
+                terraces(context, server);
+            }
             server.runCommand("weather rain 1000000");
             server.runCommand("time set noon");
             // Let the rain get going.
             context.waitTicks(100);
 
-            boolean vanillaFirst = !"wavefront".equals(env("WAVEFRONT_LISTEN_ONLY", ""));
-            if (vanillaFirst) {
+            String only = env("WAVEFRONT_LISTEN_ONLY", "");
+            if (!"wavefront".equals(only)) {
                 setVanilla(context, true);
                 runParts(context, server, "vanilla");
             }
-            if (!"vanilla".equals(env("WAVEFRONT_LISTEN_ONLY", ""))) {
+            if (!"vanilla".equals(only)) {
                 setVanilla(context, false);
                 runParts(context, server, "wavefront");
             }
             mark(context, "-end");
         } finally {
             markers.close();
-            ticks.close();
+            writeStats(out.resolve("sounds.tsv"));
         }
+    }
+
+    /**
+     * Low terraces with grass on them, along the line the player runs on: strips three blocks
+     * deep, rising and falling a block at a time, with a few trees beside the line.
+     */
+    private void terraces(ClientGameTestContext context, TestServerContext server) {
+        Vec3 p = context.computeOnClient(client -> client.player.position());
+        int px = (int) Math.floor(p.x), pz = (int) Math.floor(p.z), sy = (int) Math.floor(p.y);
+        int[] heights = {0, 1, 2, 1};
+        for (int i = 0; i < 40; i++) {
+            int z0 = pz - 60 + i * 3;
+            int h = Math.abs(z0 - pz) < 4 ? 0 : heights[i % 4];
+            if (h > 0) {
+                server.runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:grass_block", px - 30, sy, z0, px + 30, sy + h - 1, z0 + 2));
+            }
+            server.runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:short_grass replace minecraft:air", px - 30, sy + h, z0, px + 30, sy + h, z0 + 2));
+        }
+        // Clear the grass off the line itself, so walking is not slowed, and plant some trees beside it.
+        server.runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:air replace minecraft:short_grass", px - 1, sy, pz - 60, px + 1, sy + 3, pz + 60));
+        for (int dz = -50; dz <= 50; dz += 17) {
+            server.runCommand(String.format(Locale.ROOT, "place feature minecraft:oak %d %d %d", px + 7, sy + 3, pz + dz));
+            server.runCommand(String.format(Locale.ROOT, "place feature minecraft:oak %d %d %d", px - 9, sy + 3, pz + dz + 8));
+        }
+        server.runCommand(String.format(Locale.ROOT, "tp @a %d %d %d", px, sy, pz));
+        context.waitTicks(40);
     }
 
     /** Rain and thunder left to vanilla Minecraft (true), or worked on by Wavefront (false). */
@@ -115,68 +158,34 @@ public class RainListenTest implements FabricClientGameTest {
 
     private void runParts(ClientGameTestContext context, TestServerContext server, String who) {
         // Settle: a second or two for sounds from the last part to die away.
-        hold(context, who + "-settle", 2.0, 0, false, false);
-        hold(context, who + "-still", PART_SECONDS, 0, false, false);
-        hold(context, who + "-walk", PART_SECONDS, 0f, true, false);
-        hold(context, who + "-sprint", PART_SECONDS, 180f, true, true);
+        run(context, server, who + "-settle", 2.0, 0f, false, false, false);
+        run(context, server, who + "-still", PART_SECONDS, 0f, false, false, false);
+        run(context, server, who + "-walk", PART_SECONDS, 0f, true, false, false);
+        run(context, server, who + "-sprint", PART_SECONDS, 180f, true, true, false);
         // Sprinting, with lightning striking 30 blocks to the side now and then.
-        thunder(context, server, who + "-sprint-thunder", PART_SECONDS, 0f);
-        hold(context, who + "-still-thunder-settle", 1.0, 0, false, false);
-        thunderStill(context, server, who + "-still-thunder", PART_SECONDS);
+        run(context, server, who + "-sprint-thunder", PART_SECONDS, 0f, true, true, true);
+        run(context, server, who + "-still-thunder", PART_SECONDS, 0f, false, false, true);
     }
 
-    private void hold(ClientGameTestContext context, String name, double seconds, float yaw, boolean walk, boolean sprint) {
+    private void run(ClientGameTestContext context, TestServerContext server, String name, double seconds,
+                     float yaw, boolean walk, boolean sprint, boolean lightning) {
         context.getInput().lookAt(yaw, 0f);
         if (walk) context.getInput().holdKey(o -> o.keyUp);
         if (sprint) context.getInput().holdKey(o -> o.keySprint);
         mark(context, name);
         long start = deviceNanos(context);
+        double nextStrike = 1.0;
         while (deviceNanos(context) - start < seconds * 1e9) {
+            if (lightning && (deviceNanos(context) - start) / 1e9 >= nextStrike) {
+                Vec3 at = context.computeOnClient(client -> client.player.position());
+                server.runCommand(String.format(Locale.ROOT, "summon minecraft:lightning_bolt %.1f %.1f %.1f", at.x + 30, at.y, at.z));
+                nextStrike += 4.0;
+            }
             context.waitTick();
-            logTick(context);
+            context.runOnClient(this::look);
         }
         if (walk) context.getInput().releaseKey(o -> o.keyUp);
         if (sprint) context.getInput().releaseKey(o -> o.keySprint);
-    }
-
-    private void thunder(ClientGameTestContext context, TestServerContext server, String name, double seconds, float yaw) {
-        context.getInput().lookAt(yaw, 0f);
-        context.getInput().holdKey(o -> o.keyUp);
-        context.getInput().holdKey(o -> o.keySprint);
-        mark(context, name);
-        long start = deviceNanos(context);
-        double nextStrike = 1.0;
-        while (deviceNanos(context) - start < seconds * 1e9) {
-            double at = (deviceNanos(context) - start) / 1e9;
-            if (at >= nextStrike) {
-                strike(context, server, 30);
-                nextStrike += 4.0;
-            }
-            context.waitTick();
-            logTick(context);
-        }
-        context.getInput().releaseKey(o -> o.keyUp);
-        context.getInput().releaseKey(o -> o.keySprint);
-    }
-
-    private void thunderStill(ClientGameTestContext context, TestServerContext server, String name, double seconds) {
-        mark(context, name);
-        long start = deviceNanos(context);
-        double nextStrike = 1.0;
-        while (deviceNanos(context) - start < seconds * 1e9) {
-            double at = (deviceNanos(context) - start) / 1e9;
-            if (at >= nextStrike) {
-                strike(context, server, 30);
-                nextStrike += 4.0;
-            }
-            context.waitTick();
-            logTick(context);
-        }
-    }
-
-    private void strike(ClientGameTestContext context, TestServerContext server, double sideways) {
-        Vec3 at = context.computeOnClient(client -> client.player.position());
-        server.runCommand(String.format(Locale.ROOT, "summon minecraft:lightning_bolt %.1f %.1f %.1f", at.x + sideways, at.y, at.z));
     }
 
     private long deviceNanos(ClientGameTestContext context) {
@@ -185,59 +194,70 @@ public class RainListenTest implements FabricClientGameTest {
 
     private void mark(ClientGameTestContext context, String name) {
         part = name;
-        long now = deviceNanos(context);
-        markers.printf(Locale.ROOT, "%.3f %s%n", now / 1e9, name);
+        markers.printf(Locale.ROOT, "%.3f %s%n", deviceNanos(context) / 1e9, name);
     }
 
-    private void logTick(ClientGameTestContext context) {
-        String line = context.computeOnClient(this::describe);
-        if (line != null) ticks.println(line);
-    }
-
-    private String describe(Minecraft client) {
-        if (client.player == null) return null;
+    /** One tick's look at every Wavefront rain sound that is still playing. */
+    private void look(Minecraft client) {
+        if (client.player == null) return;
+        Stats st = stats.computeIfAbsent(part, k -> new Stats());
+        long now = SoundClock.now();
+        if (st.ticks == 0) st.firstNanos = now;
+        st.lastNanos = now;
+        st.ticks++;
         Vec3 ear = client.player.getEyePosition();
-        int rain = 0, fresh = 0, muffled = 0, loudJumps = 0, turnJumps = 0, all = 0;
-        double volSum = 0, volMin = 1e9, gainSum = 0;
-        Map<RedPermeatedSoundInstance, double[]> now = new HashMap<>();
+        Map<RedPermeatedSoundInstance, double[]> seen = new HashMap<>();
         for (RedPermeatedSoundInstance s : RaycastingHelper.soundPermInstanceMap.values()) {
-            if (s.isStopped()) continue;
-            all++;
-            if (s.getSource() != SoundSource.WEATHER) continue;
-            rain++;
-            float volume = s.getVolume();
-            float gain = 1f;
-            try {
-                if (gainField != null) gain = gainField.getFloat(s);
-            } catch (IllegalAccessException ignored) {
-                // left at 1
-            }
+            if (s.getSource() != SoundSource.WEATHER || s.isFixedEcho()) continue;
+            if (!client.getSoundManager().isActive(s)) continue;
+            float gain = read(gainField, s), gainHF = read(gainHFField, s);
+            double loud = Math.max(1e-4, s.getVolume() * gain);
             double dx = s.getX() - ear.x, dy = s.getY() - ear.y, dz = s.getZ() - ear.z;
             double len = Math.max(1e-6, Math.sqrt(dx * dx + dy * dy + dz * dz));
-            double[] state = {volume * gain, dx / len, dy / len, dz / len};
-            now.put(s, state);
+            double[] state = {loud, dx / len, dy / len, dz / len};
+            seen.put(s, state);
+            st.soundTicks++;
+            if (gain < 0.5f || gainHF < 0.5f) st.dulled++;
+            if (gain < 0.2f) st.heavilyDulled++;
             double[] before = last.get(s);
             if (before == null) {
-                fresh++;
-            } else {
-                double a = Math.max(1e-4, before[0]), b = Math.max(1e-4, state[0]);
-                if (Math.abs(20 * Math.log10(b / a)) > 3.0) loudJumps++;
-                double dot = before[1] * state[1] + before[2] * state[2] + before[3] * state[3];
-                if (dot < Math.cos(Math.toRadians(15))) turnJumps++;
+                st.started++;
+                continue;
             }
-            volSum += volume;
-            volMin = Math.min(volMin, volume);
-            gainSum += gain;
-            if (s.isSubtitleMuffled()) muffled++;
+            st.changes++;
+            double change = Math.abs(20 * Math.log10(loud / before[0]));
+            st.sumAbsDb += change;
+            if (change > 1) st.over1++;
+            if (change > 3) st.over3++;
+            if (change > 6) st.over6++;
+            double dot = before[1] * state[1] + before[2] * state[2] + before[3] * state[3];
+            if (dot < Math.cos(Math.toRadians(15))) st.turns++;
         }
-        int gone = 0;
-        for (RedPermeatedSoundInstance s : last.keySet()) if (!now.containsKey(s)) gone++;
         last.clear();
-        last.putAll(now);
-        Vec3 p = client.player.position();
-        return String.format(Locale.ROOT, "%.3f\t%s\t%.2f\t%.2f\t%.2f\t%d\t%d\t%d\t%.3f\t%.3f\t%.3f\t%d\t%d\t%d\t%d",
-                SoundClock.now() / 1e9, part, p.x, p.y, p.z, rain, fresh, gone,
-                rain == 0 ? 0 : volSum / rain, rain == 0 ? 0 : volMin, rain == 0 ? 0 : gainSum / rain,
-                muffled, loudJumps, turnJumps, all);
+        last.putAll(seen);
+    }
+
+    private static float read(Field field, Object from) {
+        try {
+            return field == null ? 1f : field.getFloat(from);
+        } catch (IllegalAccessException e) {
+            return 1f;
+        }
+    }
+
+    private void writeStats(Path file) {
+        try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
+            w.println("part\tticks_per_s\tplaying\tstarted_per_s\tmean_change_db\tover_1db_per_s\tover_3db_per_s\tover_6db_per_s\tturns_over_15deg_per_s\tdulled\theavily_dulled");
+            for (Map.Entry<String, Stats> e : stats.entrySet()) {
+                Stats s = e.getValue();
+                double secs = Math.max(1e-6, (s.lastNanos - s.firstNanos) / 1e9);
+                w.printf(Locale.ROOT, "%s\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.1f\t%.1f\t%.2f\t%.2f%n",
+                        e.getKey(), s.ticks / secs, s.soundTicks / (double) Math.max(1, s.ticks), s.started / secs,
+                        s.sumAbsDb / Math.max(1, s.changes), s.over1 / secs, s.over3 / secs, s.over6 / secs, s.turns / secs,
+                        s.dulled / (double) Math.max(1, s.soundTicks), s.heavilyDulled / (double) Math.max(1, s.soundTicks));
+            }
+        } catch (IOException ignored) {
+            // the recording is still there
+        }
     }
 }

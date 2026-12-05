@@ -175,6 +175,17 @@ def main():
             safe = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in name)
             fig.savefig(out / f"{safe}.png", dpi=80)
             plt.close(fig)
+    # The loudness of the first six seconds of each part as a line of text, 50 ms a letter,
+    # relative to that part's usual level: '@' is 15 dB or more above it, ' ' 15 dB or more below.
+    print()
+    print("loudness, 50 ms a letter ('-' is the part's usual level; ' ' far below, '@' far above)")
+    shades = " .,:-=+*#@"
+    for name, m in rows:
+        level = db(m["rms10"])
+        usual = np.median(level)
+        five = level[: (len(level) // 5) * 5].reshape(-1, 5).mean(axis=1)[:120]
+        line = "".join(shades[int(np.clip((v - usual + 15) / 30 * (len(shades) - 1) + 0.5, 0, len(shades) - 1))] for v in five)
+        print(f"{name:28s} |{line}|")
     # The same numbers in a file, for comparing runs.
     with open(out / "measured.tsv", "w") as f:
         f.write("part\tseconds\tlevel_db\twobble_db\tdips\tclicks_per_s\tflutter\n")
