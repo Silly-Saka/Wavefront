@@ -47,6 +47,11 @@ repositories {
     maven("https://maven.neoforged.net/releases")
     // The voice chat API is only looked for where it lives. Asking every download site for
     // everything got builds turned away when many ran at once.
+    // The Distant Horizons API, only looked for where it lives.
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeGroup("maven.modrinth") }
+    }
     exclusiveContent {
         forRepository { maven("https://maven.maxhenkel.de/repository/public") }
         filter { includeGroup("de.maxhenkel.voicechat") }
@@ -57,6 +62,8 @@ dependencies {
     implementation("net.neoforged:neoforge:$neoforgeVersion")
     // Only needed to compile the voice chat hook. Simple Voice Chat itself is optional when playing.
     compileOnly("de.maxhenkel.voicechat:voicechat-api:${property("deps.voicechat_api_version")}")
+    // Only needed to compile the Distant Horizons hook (far terrain). Distant Horizons itself is optional.
+    compileOnly("maven.modrinth:distanthorizonsapi:7.2.0")
 }
 
 java {

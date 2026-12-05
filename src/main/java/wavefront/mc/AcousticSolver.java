@@ -22,6 +22,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import wavefront.acoustics.Ridge;
 import wavefront.acoustics.AcousticDatabase;
 import wavefront.acoustics.AcousticMaterial;
 import wavefront.acoustics.AirAbsorption;
@@ -301,9 +302,13 @@ public final class AcousticSolver {
         boolean wet = cfg.water && (touchedFluid[0] || isFluid(listenerIn)
                 || isFluid(mediumAt(level, db, new BlockPos.MutableBlockPos(), source.x, source.y, source.z)));
         Propagation.Arrival straightArrival = Propagation.straight(src, straight, throughWalls);
+        // Hills past the loaded chunks, for sounds from far away (only known with Distant Horizons).
+        Ridge.Crossing hills = cfg.farTerrain && !vacuum && straight > FAR_TERRAIN_FROM
+                ? FarTerrain.crossing(level, listener, source) : null;
+        if (hills != null) straightArrival = overHills(straightArrival, hills, listener, source, straight);
         if (wet) applyMedia(level, db, cfg, straightArrival, src, lis);
         arrivals.add(straightArrival);
-        if (!direct.blocked() && !vacuum) { // in plain view
+        if (!direct.blocked() && hills == null && !vacuum) { // in plain view
             if (Visualiser.wantsPaths()) Visualiser.record(source, listener, false, null, null);
             return finish(level, listener, lis, src, arrivals, cfg, listenerIn, wet, null);
         }
@@ -372,6 +377,21 @@ public final class AcousticSolver {
         result.throughBlocks = throughBlocks != null;
         if (solidPath != null) result.thudFrom = new Vec3(solidPath.from[0], solidPath.from[1], solidPath.from[2]);
         return result;
+    }
+
+    /** Sounds closer than this never reach past the loaded chunks, in blocks. */
+    private static final float FAR_TERRAIN_FROM = 24f;
+
+    /** The straight arrival bent over the hills between: longer, quieter and duller, and heard from the nearest top. */
+    private static Propagation.Arrival overHills(Propagation.Arrival straight, Ridge.Crossing hills, Vec3 listener, Vec3 source, double length) {
+        double[] loss = hills.lossDb();
+        double[] energy = new double[Bands.COUNT];
+        for (int b = 0; b < Bands.COUNT; b++) energy[b] = straight.energy[b] * Bands.dbToEnergy(loss[b]);
+        double dx = source.x - listener.x, dz = source.z - listener.z;
+        double flat = Math.max(1e-6, Math.sqrt(dx * dx + dz * dz));
+        double f = hills.nearestAlong / flat;
+        double[] top = {listener.x + dx * f, hills.nearestHeight, listener.z + dz * f};
+        return new Propagation.Arrival(energy, length + hills.detour, top);
     }
 
     /** Lets the air take its share from every arrival, then merges them into one result. */

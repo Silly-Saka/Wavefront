@@ -425,6 +425,37 @@ public class SelfTest {
         check("rain spread over 4 blocks, 2 blocks to the side, is put well short of one ear", Panning.sideOf(-2, 0, 0, 4) < 0.5, String.format("(%.2f)", Panning.sideOf(-2, 0, 0, 4)));
         check("and 20 blocks off, nearly all the way", Panning.sideOf(-20, 0, 0, 4) > 0.95, "");
 
+        // ---------------- hills past the render distance
+        {
+            double[] at = new double[39], flat = new double[39], hill = new double[39], two = new double[39];
+            for (int i = 0; i < 39; i++) {
+                at[i] = (i + 1) * 5.0;
+                flat[i] = 60;                                   // ground 4 below both ends
+                hill[i] = Math.abs(at[i] - 100) <= 10 ? 74 : 60; // a 10-block-high hill in the middle
+                two[i] = (Math.abs(at[i] - 60) <= 5 || Math.abs(at[i] - 140) <= 5) ? 74 : 60;
+            }
+            check("flat ground under the line: no hill in the way", Ridge.over(200, 64, 64, at, flat, 39) == null, "");
+            Ridge.Crossing one = Ridge.over(200, 64, 64, at, hill, 39);
+            check("a hill rising 10 above the line 100 blocks away is in the way", one != null, "");
+            if (one != null) {
+                near("over the top: detour of the string over the hill", one.detour, 2 * Math.hypot(90, 10) + 20 - 200, 1e-6);
+                check("its flat top is two edges", one.bends == 2, "(" + one.bends + ")");
+                near("heard from the near edge of the top", one.nearestAlong, 90, 1e-9);
+                double[] loss = one.lossDb();
+                check("the hill takes more off the top than the bottom", loss[7] > loss[0] + 5, String.format("(%.1f vs %.1f dB)", loss[0], loss[7]));
+                check("and at least 10 dB at 1 kHz", loss[4] >= 10, String.format("(%.1f dB)", loss[4]));
+            }
+            Ridge.Crossing pair = Ridge.over(200, 64, 64, at, two, 39);
+            check("two equal hills: the way over runs from the near edge of one to the far edge of the other, and shadows more than one",
+                    pair != null && pair.bends == 2 && Math.abs(pair.span - 90) < 1e-6 && pair.lossDb()[4] > one.lossDb()[4],
+                    pair == null ? "" : String.format("(%d edges, %.1f dB)", pair.bends, pair.lossDb()[4]));
+            check("a hill lower than a line from a high listener down to the source is not in the way",
+                    Ridge.over(200, 120, 64, at, hill, 39) == null, "");
+            double[] unknown = hill.clone();
+            for (int i = 0; i < 39; i++) if (Math.abs(at[i] - 100) <= 10) unknown[i] = Double.NaN;
+            check("ground that is not known is left out", Ridge.over(200, 64, 64, at, unknown, 39) == null, "");
+        }
+
         // ---------------- distinct echoes
         Echo.Reflection cliff = Echo.reflect(new double[]{0, 1, 0}, new double[]{2, 1, 0}, 0, 20.0);
         near("echo off a wall 20 away: path length", cliff.pathLength, 38.0, 1e-9);

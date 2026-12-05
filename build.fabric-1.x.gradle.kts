@@ -69,6 +69,11 @@ repositories {
         forRepository { maven("https://maven.terraformersmc.com") }
         filter { includeGroup("com.terraformersmc") }
     }
+    // The Distant Horizons API, only looked for where it lives.
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeGroup("maven.modrinth") }
+    }
     exclusiveContent {
         forRepository { maven("https://maven.maxhenkel.de/repository/public") }
         filter { includeGroup("de.maxhenkel.voicechat") }
@@ -84,6 +89,8 @@ dependencies {
     // Only needed to compile the two optional hooks. Neither mod has to be installed to play.
     modCompileOnly("com.terraformersmc:modmenu:$modmenuVersion") { isTransitive = false }
     compileOnly("de.maxhenkel.voicechat:voicechat-api:$voicechatApiVersion")
+    // Only needed to compile the Distant Horizons hook (far terrain). Distant Horizons itself is optional.
+    compileOnly("maven.modrinth:distanthorizonsapi:7.2.0")
 }
 
 // The game exactly as a player would run it: the real, scrambled-name Minecraft with the finished

@@ -132,6 +132,11 @@ repositories {
         forRepository { maven("https://maven.terraformersmc.com") }
         filter { includeGroup("com.terraformersmc") }
     }
+    // The Distant Horizons API, only looked for where it lives.
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeGroup("maven.modrinth") }
+    }
     exclusiveContent {
         forRepository { maven("https://maven.maxhenkel.de/repository/public") }
         filter { includeGroup("de.maxhenkel.voicechat") }
@@ -156,6 +161,8 @@ dependencies {
 //    include(implementation("com.moulberry:mixinconstraints:${deps.mixinconstraintsVersion}")!!)!!
 //    include(implementation(annotationProcessor("com.github.bawnorton.mixinsquared:mixinsquared-${loader.loader}:${deps.mixinsquaredVersion}")!!)!!)
     implementation("de.maxhenkel.voicechat:voicechat-api:${deps.voicechat_api_version}")
+    // Only needed to compile the Distant Horizons hook (far terrain). Distant Horizons itself is optional.
+    compileOnly("maven.modrinth:distanthorizonsapi:7.2.0")
 
     if (loader.isFabric) {
         implementation("net.fabricmc:fabric-loader:${deps.fabricLoaderVersion}")!!

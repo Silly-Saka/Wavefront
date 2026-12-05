@@ -297,6 +297,11 @@ public class Config {
 
     @AutoGen(category = "physics", group = "distance")
     @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.farTerrain.description")
+    @SerialEntry public boolean farTerrain = true;
+
+    @AutoGen(category = "physics", group = "distance")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
     @CustomDescription("yacl3.config.wavefront:config.doppler.description")
     @SerialEntry public boolean doppler = true;
 
