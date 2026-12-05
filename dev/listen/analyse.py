@@ -57,6 +57,7 @@ def read_wav(path):
     else:
         raise ValueError(f"unknown kind of WAV: format {tag}, {bits} bits")
     frames = len(samples) // channels
+    print(f"sample format: {'float' if tag == 3 else 'whole numbers'}, {bits} bits")
     return samples[:frames * channels].reshape(frames, channels), rate
 
 
@@ -145,7 +146,7 @@ def main():
     except Exception:
         plt = None
     rows = []
-    print(f"{'part':34s} {'secs':>5s} {'level':>7s} {'wobble':>7s} {'dips':>5s} {'clicks/s':>9s} {'flutter':>8s}")
+    print(f"{'part':34s} {'secs':>5s} {'level':>7s} {'wobble':>7s} {'dips':>5s} {'clicks/s':>9s} {'flutter':>8s} {'peak':>6s} {'clip/s':>7s} {'L-R':>5s} {'L-R95':>6s}")
     for name, start, end in parts:
         a = int(start * rate)
         b = audio.shape[0] if end is None else int(end * rate)
@@ -160,7 +161,24 @@ def main():
         if m is None:
             continue
         rows.append((name, m))
-        print(f"{name:34s} {m['seconds']:5.1f} {m['level']:7.1f} {m['wobble']:7.2f} {m['dips']:5d} {m['clicks_per_s']:9.2f} {m['flutter']:8.2f}")
+        # peak: the loudest sample (dB of full scale; above 0 is clipped on a real sound card);
+        # clip/s: stretches at or over full scale per second; L-R: typical and 95th-percentile
+        # loudness difference between left and right over 100 ms (dB).
+        peak = float(np.max(np.abs(chunk)))
+        over = np.abs(chunk).max(axis=1) >= 0.999
+        clips = int(np.sum(over[1:] & ~over[:-1])) if len(over) > 1 else 0
+        hop = rate // 10
+        nwin = len(chunk) // hop
+        lr = []
+        for w in range(nwin):
+            seg = chunk[w * hop:(w + 1) * hop]
+            l, r = np.sqrt(np.mean(seg[:, 0] ** 2)), np.sqrt(np.mean(seg[:, -1] ** 2))
+            if max(l, r) > 10 ** (-70 / 20):
+                lr.append(abs(db(l) - db(r)))
+        lr_typ = float(np.median(lr)) if lr else 0.0
+        lr_95 = float(np.percentile(lr, 95)) if lr else 0.0
+        m.update(peak=db(peak), clips=clips / m["seconds"], lr=lr_typ, lr95=lr_95)
+        print(f"{name:34s} {m['seconds']:5.1f} {m['level']:7.1f} {m['wobble']:7.2f} {m['dips']:5d} {m['clicks_per_s']:9.2f} {m['flutter']:8.2f} {m['peak']:6.1f} {m['clips']:7.2f} {lr_typ:5.1f} {lr_95:6.1f}")
         if plt is not None:
             fig, axes = plt.subplots(2, 1, figsize=(12, 6), sharex=True)
             t = np.arange(len(m["rms10"])) * 0.010

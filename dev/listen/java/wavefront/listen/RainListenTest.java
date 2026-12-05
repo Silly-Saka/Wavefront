@@ -48,6 +48,7 @@ public class RainListenTest implements FabricClientGameTest {
     /** How long each part lasts, in seconds of sound. */
     private static final double PART_SECONDS = Double.parseDouble(env("WAVEFRONT_LISTEN_SECONDS", "10"));
 
+    private int strikes = 0;
     private PrintWriter markers;
     private String part = "start";
     private final Map<RedPermeatedSoundInstance, double[]> last = new HashMap<>();
@@ -220,7 +221,9 @@ public class RainListenTest implements FabricClientGameTest {
         while (deviceNanos(context) - start < seconds * 1e9) {
             if (lightning && (deviceNanos(context) - start) / 1e9 >= nextStrike) {
                 Vec3 at = context.computeOnClient(client -> client.player.position());
-                server.runCommand(String.format(Locale.ROOT, "summon minecraft:lightning_bolt %.1f %.1f %.1f", at.x + 30, at.y, at.z));
+                // Alternately 30 blocks off and close by (8 blocks): close thunder is the loudest sound there is.
+                double off = (strikes++ % 2 == 0) ? 30 : 8;
+                server.runCommand(String.format(Locale.ROOT, "summon minecraft:lightning_bolt %.1f %.1f %.1f", at.x + off, at.y, at.z));
                 nextStrike += 4.0;
             }
             context.waitTick();
