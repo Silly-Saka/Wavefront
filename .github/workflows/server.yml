@@ -67,6 +67,8 @@ jobs:
             if grep -q 'server process ended\|BUILD FAILED' server.log 2>/dev/null; then break; fi
             sleep 5
           done
+          echo "==== the hook list as built"
+          find . -path "*build/resources/main/wavefront*mixins.json" -newer gradlew 2>/dev/null | head -3 | xargs -r cat
           echo "==== lines about the mod and errors"
           grep -n -iE "wavefront|exception|error|crash|Done \(" server.log | grep -v "^\s*[0-9]*:\s*at " | cut -c1-260 | head -60
           if ! grep -q 'Done (' server.log; then
