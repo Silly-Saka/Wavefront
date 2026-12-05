@@ -45,7 +45,8 @@ loom {
         vmArg("-Dmixin.debug.export=true")
     }
 
-    runConfigs.remove(runConfigs["server"])
+    // Used by the server test: a dedicated server with the mod in it, in a folder of its own.
+    runConfigs["server"].runDir = "../../run-server"
 }
 
 // Fills in the list of hooks and flattens the language file, as in the main build.
