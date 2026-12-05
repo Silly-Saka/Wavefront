@@ -28,6 +28,18 @@ public final class Panning {
     }
 
     /**
+     * As {@link #sideOf}, for a sound that is not a point but spread over {@code radius} blocks
+     * round where it is placed (a rain sound stands for the rain round it). Close by it reaches
+     * round both sides of the head, so it is put nearer the middle: at its own radius about 70 %
+     * of the way out, far away all the way.
+     */
+    public static double sideOf(double dx, double dz, double yawDegrees, double radius) {
+        double d = Math.sqrt(dx * dx + dz * dz);
+        double narrowing = radius <= 0 ? 1.0 : d / Math.sqrt(d * d + radius * radius);
+        return sideOf(dx, dz, yawDegrees) * narrowing;
+    }
+
+    /**
      * How far to the side a sound at (dx, dz) from the listener is, for a listener facing yaw
      * degrees (Minecraft's: 0 faces +z, 90 faces -x). Only the level direction counts: in front
      * and behind sound the same, as they do with Directional Audio off.

@@ -74,7 +74,7 @@ public final class FlatRain {
             if (!UNREADABLE.contains(file) && ASKED.add(file)) worker().execute(() -> read(file));
             return -1;
         }
-        return Panning.step(Panning.sideOf(dx, dz, yaw));
+        return Panning.step(Panning.sideOf(dx, dz, yaw, SourceSize.RAIN));
     }
 
     /** Called as a channel is given to a sound: notes whether it plays a rain sound this way. */

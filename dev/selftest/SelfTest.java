@@ -422,6 +422,8 @@ public class SelfTest {
         near("facing south, a sound to the west is to the right", Panning.sideOf(-5, 0, 0), 1.0, 1e-9);
         near("facing west, a sound to the north is to the right", Panning.sideOf(0, -5, 90), 1.0, 1e-9);
         near("a sound straight ahead is in the middle", Panning.sideOf(0, 5, 0), 0.0, 1e-9);
+        check("rain spread over 4 blocks, 2 blocks to the side, is put well short of one ear", Panning.sideOf(-2, 0, 0, 4) < 0.5, String.format("(%.2f)", Panning.sideOf(-2, 0, 0, 4)));
+        check("and 20 blocks off, nearly all the way", Panning.sideOf(-20, 0, 0, 4) > 0.95, "");
 
         // ---------------- distinct echoes
         Echo.Reflection cliff = Echo.reflect(new double[]{0, 1, 0}, new double[]{2, 1, 0}, 0, 20.0);
