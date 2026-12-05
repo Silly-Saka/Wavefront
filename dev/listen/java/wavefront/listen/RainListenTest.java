@@ -70,6 +70,8 @@ public class RainListenTest implements FabricClientGameTest {
         double modOtherVolume, plainOtherVolume;
         /** Sounds playing at once, summed over ticks, and the most; echo and blast copies among them. */
         long voiceSum, voiceMost, echoVoiceSum, extrasLeftOut;
+        /** What was playing at the tick with the most sounds playing at once. */
+        Map<String, Integer> busiest = Map.of();
         final List<long[]> noteStarts = new ArrayList<>();
         double lastRound = -1;
         /** When each new rain sound is set to start, on the sound clock. */
@@ -131,6 +133,7 @@ public class RainListenTest implements FabricClientGameTest {
                 client.options.getSoundSourceOptionInstance(source).set(keep ? 1.0 : 0.0);
             }
             client.options.renderDistance().set(4);
+            wavefront.mc.Voices.keepNames = true; // what is playing, by name (voices.tsv)
             // Steps up one block are taken by jumping, as a player walking about would.
             client.options.autoJump().set(true);
             // Directional Audio (the audio library's headphone mode), if asked for.
@@ -151,6 +154,8 @@ public class RainListenTest implements FabricClientGameTest {
             }
             server.runCommand("weather rain 1000000");
             server.runCommand("time set noon");
+            int mobs = Integer.parseInt(env("WAVEFRONT_LISTEN_MOBS", "0"));
+            if (mobs > 0) mobs(context, server, mobs);
             // Let the rain get going.
             context.waitTicks(100);
 
@@ -191,6 +196,25 @@ public class RainListenTest implements FabricClientGameTest {
      * Low terraces with grass on them, along the line the player runs on: strips three blocks
      * deep, rising and falling a block at a time, with a few trees beside the line.
      */
+    /**
+     * Hostile mobs standing about on both sides of the walking line, as on a player's hillside in
+     * the rain at night. They are kept from moving or attacking; they still make their sounds.
+     */
+    private void mobs(ClientGameTestContext context, TestServerContext server, int count) {
+        Vec3 p = context.computeOnClient(client -> client.player.position());
+        server.runCommand("difficulty normal");
+        server.runCommand("gamerule doMobSpawning false");
+        String[] kinds = {"zombie", "skeleton", "spider", "creeper", "zombie", "skeleton"};
+        java.util.Random random = new java.util.Random(7);
+        for (int i = 0; i < count; i++) {
+            double side = (i % 2 == 0 ? 1 : -1) * (4 + random.nextInt(12));
+            double along = -40 + random.nextInt(81);
+            server.runCommand(String.format(Locale.ROOT, "summon minecraft:%s %.1f %.1f %.1f {NoAI:1b,PersistenceRequired:1b}",
+                    kinds[i % kinds.length], p.x + side, p.y + 3, p.z + along));
+        }
+        context.waitTicks(20);
+    }
+
     private void terraces(ClientGameTestContext context, TestServerContext server) {
         Vec3 p = context.computeOnClient(client -> client.player.position());
         int px = (int) Math.floor(p.x), pz = (int) Math.floor(p.z), sy = (int) Math.floor(p.y);
@@ -417,7 +441,10 @@ public class RainListenTest implements FabricClientGameTest {
         }
         st.holdSum += wavefront.mc.SoundRhythm.holdMillis();
         st.voiceSum += wavefront.mc.Voices.playing;
-        st.voiceMost = Math.max(st.voiceMost, wavefront.mc.Voices.playing);
+        if (wavefront.mc.Voices.playing > st.voiceMost) {
+            st.voiceMost = wavefront.mc.Voices.playing;
+            st.busiest = wavefront.mc.Voices.names;
+        }
         st.echoVoiceSum += wavefront.mc.Voices.echoes + wavefront.mc.Voices.blasts;
         st.extrasLeftOut += wavefront.mc.Voices.leftOut.getAndSet(0);
         for (RedPermeatedSoundInstance s : RaycastingHelper.soundPermInstanceMap.values()) {
@@ -576,7 +603,24 @@ public class RainListenTest implements FabricClientGameTest {
         }
     }
 
+    /** For each part, what was playing at the moment the most sounds played at once. */
+    private void writeVoices(Path file) {
+        try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
+            w.println("part\tmost_at_once\twhat (how many)");
+            for (Map.Entry<String, Stats> e : stats.entrySet()) {
+                List<Map.Entry<String, Integer>> what = new ArrayList<>(e.getValue().busiest.entrySet());
+                what.sort((a, b) -> b.getValue() - a.getValue());
+                StringBuilder line = new StringBuilder();
+                for (Map.Entry<String, Integer> x : what) line.append(x.getKey().replace("minecraft:", "")).append(" ").append(x.getValue()).append(", ");
+                w.printf(Locale.ROOT, "%s\t%d\t%s%n", e.getKey(), e.getValue().voiceMost, line);
+            }
+        } catch (IOException ignored) {
+            // the recording is still there
+        }
+    }
+
     private void writeStats(Path file) {
+        writeVoices(file.resolveSibling("voices.tsv"));
         writeLoudness(file.resolveSibling("loudness.tsv"));
         writeCounts(file.resolveSibling("counts.tsv"));
         writeRhythm(file.resolveSibling("rhythm.tsv"));

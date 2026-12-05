@@ -32,6 +32,9 @@ on:
       isolate:
         description: '"1" to also switch features off one at a time'
         default: ''
+      mobs:
+        description: 'How many hostile mobs to stand about near the player (they make their sounds but do not move)'
+        default: '0'
       weather_only:
         description: '"1" records rain and thunder alone, "0" every sound'
         default: '1'
@@ -73,6 +76,7 @@ jobs:
           WAVEFRONT_LISTEN_HRTF: ${{ inputs.hrtf }}
           WAVEFRONT_LISTEN_SET: ${{ inputs.set }}
           WAVEFRONT_LISTEN_WEATHER_ONLY: ${{ inputs.weather_only }}
+          WAVEFRONT_LISTEN_MOBS: ${{ inputs.mobs }}
         run: |
           mkdir -p listen-out
           export WAVEFRONT_LISTEN_OUT="$PWD/listen-out"
@@ -102,6 +106,8 @@ jobs:
           column -t -s $'\t' listen-out/loudness.tsv 2>/dev/null || cat listen-out/loudness.tsv
           echo "==== sounds per second: taken in by the mod, played by it, played as vanilla"
           column -t -s $'\t' listen-out/counts.tsv 2>/dev/null || cat listen-out/counts.tsv
+          echo "==== the most sounds playing at once in each part, and what they were"
+          cat listen-out/voices.tsv
           echo "==== when the mod starts each note-block note (they are made every 400 ms)"
           column -t -s $'\t' listen-out/rhythm.tsv 2>/dev/null || cat listen-out/rhythm.tsv
           # A small copy of the recording to listen to.
@@ -117,6 +123,7 @@ jobs:
             listen-out/markers.txt
             listen-out/sounds.tsv
             listen-out/loudness.tsv
+            listen-out/voices.tsv
             listen-out/ticks.txt
             listen-out/analysis
             client.log

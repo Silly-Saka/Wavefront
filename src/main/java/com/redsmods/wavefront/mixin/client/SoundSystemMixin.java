@@ -288,16 +288,15 @@ public abstract class SoundSystemMixin {
             // This requires keeping track of source IDs or iterating through all possible sources
 
             // Brute force approach - check source IDs 1-256 (typical range)
-            int playing = 0, echoes = 0, blasts = 0;
+            int playing = 0;
+            wavefront.mc.Voices.countBegins();
             for (int sourceId = 1; sourceId <= 256; sourceId++) {
                 if (AL10.alIsSource(sourceId)) {
                     // Check if source is playing
                     int state = AL10.alGetSourcei(sourceId, AL10.AL_SOURCE_STATE);
                     if (state == AL10.AL_PLAYING) {
                         playing++;
-                        byte kind = wavefront.mc.Voices.kind(sourceId);
-                        if (kind == wavefront.mc.Voices.ECHO) echoes++;
-                        else if (kind == wavefront.mc.Voices.BLAST) blasts++;
+                        wavefront.mc.Voices.playingNow(sourceId);
                     }
                     if (state == AL10.AL_PLAYING || state == AL10.AL_PAUSED) {
                         if (wavefront.mc.Blast.dry(sourceId)) continue; // a blast wave copy: bass only, no reverb
@@ -313,7 +312,7 @@ public abstract class SoundSystemMixin {
                 }
             }
             wavefront.mc.Timings.voices = playing;
-            wavefront.mc.Voices.counted(playing, echoes, blasts);
+            wavefront.mc.Voices.countEnds();
         } catch (Exception e) {
             // Ignore errors
         }

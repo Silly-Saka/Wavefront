@@ -46,12 +46,53 @@ public final class Voices {
     private static volatile long restUntil;
     private static volatile int headphones = -1;
 
+    /** What each channel is playing, for the listening test. */
+    private static final String[] NAME = new String[KIND.length];
+
     /** Notes what kind of sound a channel was just given to. */
     public static void handedOut(int source, SoundInstance key) {
         if (source <= 0 || source >= KIND.length) return;
         byte kind = GAME;
         if (key instanceof RedPermeatedSoundInstance p) kind = p.isBlastCopy() ? BLAST : p.isFixedEcho() ? ECHO : MAIN;
         KIND[source] = kind;
+        if (keepNames) {
+            try {
+                NAME[source] = Platform.soundName(key) + (kind == ECHO ? " (echo)" : kind == BLAST ? " (blast)" : kind == MAIN ? "" : " (vanilla)");
+            } catch (Throwable t) {
+                NAME[source] = "?";
+            }
+        }
+    }
+
+    /** Set by the listening test: note what is playing, by name. */
+    public static volatile boolean keepNames = false;
+    private static int countAll, countEchoes, countBlasts, countMains;
+    private static final java.util.Map<String, Integer> counting = new java.util.HashMap<>();
+    /** What was playing at the last count, by name, with how many of each (listening test only). */
+    public static volatile java.util.Map<String, Integer> names = java.util.Map.of();
+    /** Sounds the mod itself plays (not copies) at the last count. */
+    public static volatile int mains;
+
+    /** A count of playing sounds begins (once a tick, on the thread that plays sounds). */
+    public static void countBegins() {
+        countAll = countEchoes = countBlasts = countMains = 0;
+        counting.clear();
+    }
+
+    /** One playing sound, by its audio source. */
+    public static void playingNow(int source) {
+        countAll++;
+        byte kind = kind(source);
+        if (kind == ECHO) countEchoes++;
+        else if (kind == BLAST) countBlasts++;
+        else if (kind == MAIN) countMains++;
+        if (keepNames && source > 0 && source < NAME.length) counting.merge(NAME[source] == null ? "?" : NAME[source], 1, Integer::sum);
+    }
+
+    public static void countEnds() {
+        mains = countMains;
+        if (keepNames) names = new java.util.HashMap<>(counting);
+        counted(countAll, countEchoes, countBlasts);
     }
 
     public static byte kind(int source) {
@@ -59,7 +100,7 @@ public final class Voices {
     }
 
     /** The count of playing sounds, made once a tick. */
-    public static void counted(int all, int echoCopies, int blastCopies) {
+    private static void counted(int all, int echoCopies, int blastCopies) {
         if (headphones < 0) headphones = SourceSize.headphoneMode() ? 1 : 0; // asked on the sound thread
         playing = all;
         echoes = echoCopies;
