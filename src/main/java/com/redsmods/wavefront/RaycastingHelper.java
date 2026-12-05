@@ -517,16 +517,24 @@ public class RaycastingHelper {
             volume *= Math.max(0f, 1f - solved.pathLength / range);
         }
 
+        // Thunder's recording already holds its own rumble and rolling echoes. Given the mod's extra
+        // bass and echo copies on top, close lightning came out about 7 dB louder than vanilla and
+        // set off the game's loudness limiter, which turned every other sound down and back up with
+        // each rumble: heard as sound cutting in and out. Thunder gets neither (it keeps the reverb).
+        boolean thunder = originalSound.getSource() == net.minecraft.sounds.SoundSource.WEATHER
+                && wavefront.acoustics.Earshot.heardEverywhere(originalSound instanceof RedPermeatedSoundInstance p ? p.getVolume() : volume);
+        float bassSend = thunder ? 0f : solved.bassSend; // (solved may be shared with other sounds: not changed)
+
         if (originalSound instanceof RedPermeatedSoundInstance) { // a sound that is already playing
             RedPermeatedSoundInstance playing = (RedPermeatedSoundInstance) originalSound;
             playing.setTargetPosition(solved.position);
             playing.setTargetVolume(volume);
             playing.setBandGains(solved.gain, solved.gainLF, solved.gainHF, false);
-            playing.setBassSend(solved.bassSend, false);
+            playing.setBassSend(bassSend, false);
             playing.setSubtitleLook(wavefront.mc.Subtitles.heard(echoVolume, solved), wavefront.mc.Subtitles.muffled(solved));
             playing.setAttenuationMultiplier(1f);
             if (wavefront.mc.SoundDots.on()) wavefront.mc.SoundDots.emit(world, player, playerPos, sourcePos, originalSound.getSource().name(), echoVolume, solved, true);
-            if (!lateInRound) updateEchoes(world, player, playerPos, sourcePos, playing, echoVolume, solved.seconds);
+            if (!lateInRound && !thunder) updateEchoes(world, player, playerPos, sourcePos, playing, echoVolume, solved.seconds);
             return;
         }
         if (originalSound instanceof RedTickableInstance) return; // classic-mode sound left over from a settings change
@@ -536,7 +544,7 @@ public class RaycastingHelper {
                 originalSound.getSound(), originalSound.getSource(), solved.position,
                 Math.max(0.01f, volume), pitch, original, 1f, 1f);
         newSound.setBandGains(solved.gain, solved.gainLF, solved.gainHF, true);
-        newSound.setBassSend(solved.bassSend, true);
+        newSound.setBassSend(bassSend, true);
         newSound.setSubtitleLook(wavefront.mc.Subtitles.heard(echoVolume, solved), wavefront.mc.Subtitles.muffled(solved));
         newSound.setMakerVelocity(wavefront.mc.Doppler.makerVelocity(original));
         if (wavefront.mc.SoundDots.on()) wavefront.mc.SoundDots.emit(world, player, playerPos, sourcePos, originalSound.getSource().name(), echoVolume, solved, false);
@@ -559,7 +567,7 @@ public class RaycastingHelper {
                 physicsDebugLine(original, solved)), false);
 
         queueSound(newSound);
-        if (!lateInRound) queueEchoes(world, player, playerPos, sourcePos, originalSound, original, newSound, echoVolume, pitch);
+        if (!lateInRound && !thunder) queueEchoes(world, player, playerPos, sourcePos, originalSound, original, newSound, echoVolume, pitch);
         // (The blast wave goes by where the bang was made: thunder's rumble in a cave comes from where the bolt hit.)
         queueBlast(world, playerPos, madeAt, originalSound, original, echoVolume, volume, pitch, solved);
     }
