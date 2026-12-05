@@ -51,6 +51,28 @@ public final class Timings {
         if (cutShort) CUT_SHORT.incrementAndGet();
     }
 
+    // A round: the background work on every sound that came in since the last one. Game thread only.
+    private static long roundBegan;
+    private static double roundWorstMs, lastRoundMs;
+
+    /** A round of background work on the waiting sounds starts. */
+    public static void roundBegins() {
+        roundBegan = System.nanoTime();
+    }
+
+    /** That round is over: every sound in it has been worked out. */
+    public static void roundEnds() {
+        if (roundBegan == 0L) return;
+        lastRoundMs = (System.nanoTime() - roundBegan) / 1e6;
+        roundWorstMs = Math.max(roundWorstMs, lastRoundMs);
+        roundBegan = 0L;
+    }
+
+    /** How long the last round took, in milliseconds. */
+    public static double lastRoundMillis() {
+        return lastRoundMs;
+    }
+
     /** Other background work, such as a run of the bass simulation. */
     public static void background(long nanos) {
         BACKGROUND_NANOS.addAndGet(nanos);
@@ -64,6 +86,8 @@ public final class Timings {
         if (sounds == 0) SOUND_NANOS.set(0);
         int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
         double busy = Math.min(1.0, BACKGROUND_NANOS.getAndSet(0) / 1e9 / seconds / cores);
+        double rounds = roundWorstMs;
+        roundWorstMs = 0;
         secondBegan = now;
         tickTotalMs = 0;
         tickWorstMs = 0;
@@ -86,8 +110,8 @@ public final class Timings {
             if (chosen.showTimings) {
                 String quality = !chosen.autoQuality ? "off" : level == 0 ? "full" : level == 1 ? "lighter" : "lightest";
                 Platform.tell(Component.literal(String.format(
-                        "Wavefront | game thread %.1f ms a tick (worst %.1f) | %d sounds, %.1f ms each, %d cut short | bass run %.0f ms | background %.0f%% of CPU | %d fps | automatic quality: %s",
-                        gameMs, worst, sounds, soundMs, cutShort, BassLayer.lastMillis, busy * 100, fps, quality)), true);
+                        "Wavefront | game thread %.1f ms a tick (worst %.1f) | %d sounds, %.1f ms each, %d cut short | rounds up to %.0f ms, sounds held %.0f ms | bass run %.0f ms | background %.0f%% of CPU | %d fps | automatic quality: %s",
+                        gameMs, worst, sounds, soundMs, cutShort, rounds, SoundRhythm.holdMillis(), BassLayer.lastMillis, busy * 100, fps, quality)), true);
             }
         } catch (Throwable ignored) {
             // measuring must never get in the way of the thing being measured

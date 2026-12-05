@@ -108,6 +108,12 @@ public class RainListenTest implements FabricClientGameTest {
             }
             if (!"vanilla".equals(only)) {
                 setVanilla(context, false);
+                if (!"new".equals(env("WAVEFRONT_LISTEN_WAVEFRONT", "both"))) {
+                    // The mod as it was: each round's sounds started together when the round finished.
+                    setRhythm(context, false);
+                    runParts(context, server, "wavefront-old");
+                }
+                setRhythm(context, true);
                 runParts(context, server, "wavefront");
             }
             mark(context, "-end");
@@ -141,6 +147,10 @@ public class RainListenTest implements FabricClientGameTest {
         }
         server.runCommand(String.format(Locale.ROOT, "tp @a %d %d %d", px, sy, pz));
         context.waitTicks(40);
+    }
+
+    private void setRhythm(ClientGameTestContext context, boolean on) {
+        context.runOnClient(client -> wavefront.mc.SoundRhythm.enabled = on);
     }
 
     /** Rain and thunder left to vanilla Minecraft (true), or worked on by Wavefront (false). */
