@@ -34,7 +34,7 @@ public final class FarTerrain {
          * The height of the top of the ground at x, z in that level, or NaN if nothing is known
          * there. Throws if it cannot be asked yet (a world still loading). May be slow.
          */
-        double heightAt(Level level, int x, int z);
+        double heightAt(Level level, int x, int z) throws Exception;
     }
 
     /** Heights are kept for columns this wide (blocks), and the line is sampled at least this often. */
