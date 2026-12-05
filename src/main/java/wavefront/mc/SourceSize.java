@@ -1,0 +1,39 @@
+package wavefront.mc;
+
+import org.lwjgl.openal.AL10;
+
+/**
+ * Gives a sound's source a size. The audio library treats every sound as a point unless told
+ * otherwise, and a point a block to one side is heard in that ear alone, all of it. A real
+ * source that is big compared with how far away it is (the rain falling around you, a
+ * lightning bolt) spreads round the head instead, and so does it here.
+ */
+public final class SourceSize {
+    private SourceSize() {}
+
+    /** A rain sound stands for the rain over the area around it: about this far each way, in blocks. */
+    public static final float RAIN = 2.5f;
+    /** A lightning bolt is tens of blocks long; heard from closer than about this, it is all round. */
+    public static final float THUNDER = 24f;
+
+    /** The audio library's name for a source's size (AL_EXT_SOURCE_RADIUS). */
+    private static final int AL_SOURCE_RADIUS = 0x1031;
+    private static volatile int supported = -1;
+
+    /** Sets the size of an audio source, in blocks. Does nothing if the audio library cannot. */
+    public static void set(int source, float radius) {
+        try {
+            if (supported < 0) supported = AL10.alIsExtensionPresent("AL_EXT_SOURCE_RADIUS") ? 1 : 0;
+            if (supported == 0 || source <= 0) return;
+            AL10.alSourcef(source, AL_SOURCE_RADIUS, Math.max(0f, radius));
+            AL10.alGetError(); // a refused size just leaves the sound a point
+        } catch (Throwable ignored) {
+            supported = 0;
+        }
+    }
+
+    /** Forgets what it knew about the audio library, when the sound engine starts over. */
+    public static void reset() {
+        supported = -1;
+    }
+}

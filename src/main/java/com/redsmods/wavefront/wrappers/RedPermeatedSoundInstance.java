@@ -60,6 +60,13 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
      * and the rain as a whole follows the listener through the new drops.
      */
     @Getter @lombok.Setter private boolean keepFirstResult = false;
+    /**
+     * Wavefront: how big the sound's source is, in blocks (0 = a point). A point source beside
+     * the listener is heard in one ear only; a bigger one spreads round the head as it should.
+     * Used for weather: a rain sound stands for the rain over the area around it, and thunder
+     * comes from the whole length of the bolt.
+     */
+    @Getter @lombok.Setter private float spread = 0f;
     /** Wavefront: when this was made (System.nanoTime), for clearing away sounds that never played. */
     @Getter private final long createdNanos = System.nanoTime();
     private int stopCountdown = -1;

@@ -357,6 +357,7 @@ public abstract class SoundSystemMixin {
         fxHandler.efxInitialized = false;
         fxHandler.initializeReverb();
         wavefront.mc.SoundClock.reset();
+        wavefront.mc.SourceSize.reset();
         wavefront.mc.SoundMeasures.reset();
         wavefront.mc.Doppler.reset();
         wavefront.mc.ListenerState.reset();

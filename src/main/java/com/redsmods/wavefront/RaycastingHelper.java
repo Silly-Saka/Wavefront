@@ -524,8 +524,13 @@ public class RaycastingHelper {
         if (wavefront.mc.SoundDots.on()) wavefront.mc.SoundDots.emit(world, player, playerPos, sourcePos, originalSound.getSource().name(), echoVolume, solved, false);
         newSound.setDelaySeconds(solved.seconds); // 343 blocks per second in air, faster under water
         // Rain keeps what it was worked out to be when it started (see RedPermeatedSoundInstance).
-        if (originalSound.getSource() == net.minecraft.sounds.SoundSource.WEATHER && !wavefront.acoustics.Earshot.heardEverywhere(volume)) {
-            newSound.setKeepFirstResult(true);
+        if (originalSound.getSource() == net.minecraft.sounds.SoundSource.WEATHER) {
+            if (wavefront.acoustics.Earshot.heardEverywhere(volume)) {
+                newSound.setSpread(wavefront.mc.SourceSize.THUNDER);
+            } else {
+                newSound.setKeepFirstResult(true);
+                newSound.setSpread(wavefront.mc.SourceSize.RAIN);
+            }
         }
         soundPermInstanceMap.put(original, newSound);
 

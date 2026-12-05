@@ -55,6 +55,16 @@ public abstract class ShadowInstanceToChannelMixin {
             @Override
             public ChannelAccess.ChannelHandle put(SoundInstance key,
                                                    ChannelAccess.ChannelHandle value) {
+                // Wavefront: the size of the sound's source, set on every channel handed out, so a
+                // channel used for weather before is a point again for whatever plays on it next.
+                if (value != null) {
+                    try {
+                        int source = ((SourceAccessor) ((SourceManagerAccessor) value).getChannel()).getSource();
+                        wavefront.mc.SourceSize.set(source, key instanceof com.redsmods.wavefront.wrappers.RedPermeatedSoundInstance sized ? sized.getSpread() : 0f);
+                    } catch (Throwable ignored) {
+                        // the sound is a point, as the game would have it
+                    }
+                }
                 // Wavefront: Minecraft stores the channel here just before it queues the sound to
                 // start, so this is the moment to say when that channel should start.
                 if (value != null && key instanceof com.redsmods.wavefront.wrappers.RedPermeatedSoundInstance timed
