@@ -188,8 +188,14 @@ if (loader.isFabric && mc.version == "26.3" && findProperty("wavefront.listen") 
         }
     }
     sourceSets.named("gametest") {
-        java.srcDir(rootProject.file("dev/listen/java"))
-        resources.srcDir(rootProject.file("dev/listen/resources"))
+        java.setSrcDirs(listOf(rootProject.file("dev/listen/java")))
+        resources.setSrcDirs(listOf(rootProject.file("dev/listen/resources")))
+    }
+    // Loom writes a description of the test mod itself; the one in dev/listen, which names the
+    // test to run, is the one to keep.
+    tasks.named<ProcessResources>("processGametestResources") {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        doLast { println("Test mod description: " + destinationDir.resolve("fabric.mod.json").readText()) }
     }
 }
 
