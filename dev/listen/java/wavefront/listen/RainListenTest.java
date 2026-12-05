@@ -99,7 +99,8 @@ public class RainListenTest implements FabricClientGameTest {
             // recording is rain and thunder alone (footsteps, animals and the like would hide it).
             boolean everything = "0".equals(env("WAVEFRONT_LISTEN_WEATHER_ONLY", "1"));
             for (SoundSource source : SoundSource.values()) {
-                boolean keep = everything || source == SoundSource.MASTER || source == SoundSource.WEATHER;
+                // (Note blocks play as records.)
+                boolean keep = everything || source == SoundSource.MASTER || source == SoundSource.WEATHER || source == SoundSource.RECORDS;
                 client.options.getSoundSourceOptionInstance(source).set(keep ? 1.0 : 0.0);
             }
             client.options.renderDistance().set(4);
@@ -169,12 +170,12 @@ public class RainListenTest implements FabricClientGameTest {
     private void isolate(ClientGameTestContext context, TestServerContext server) {
         // Each feature is tried standing still with lightning, which is where the crackling was
         // reported. (Standing, so the player stays on the test ground.)
-        String[][] features = {{"blastWave"}, {"waveBass", "fullBass"}, {"reverb"}, {"echoes"}, {"diffraction"}, {"wavePhysics"}};
+        String[][] features = {{"blastWave"}, {"fullBass"}, {"waveBass"}, {"reverb"}, {"echoes"}};
         for (String[] off : features) {
             set(context, off, false);
             String name = "wavefront-no-" + String.join("-", off);
             run(context, server, name + "-settle", 1.5, 0f, false, false, false);
-            run(context, server, name + "-still-thunder", PART_SECONDS, 0f, false, false, true);
+            run(context, server, name + "-still-notes", PART_SECONDS, 0f, false, false, false, true);
             set(context, off, true);
         }
     }
@@ -195,10 +196,11 @@ public class RainListenTest implements FabricClientGameTest {
     private void setVanilla(ClientGameTestContext context, boolean vanilla) {
         context.runOnClient(client -> {
             List<String> list = new ArrayList<>(Config.getInstance().soundBlacklist == null ? List.of() : Config.getInstance().soundBlacklist);
-            list.removeIf(s -> s.equals("weather.rain") || s.equals("lightning_bolt"));
+            list.removeIf(s -> s.equals("weather.rain") || s.equals("lightning_bolt") || s.equals("note_block"));
             if (vanilla) {
                 list.add("weather.rain");
                 list.add("lightning_bolt");
+                list.add("note_block");
             }
             Config.getInstance().soundBlacklist = list;
         });
@@ -213,17 +215,34 @@ public class RainListenTest implements FabricClientGameTest {
         // Sprinting, with lightning striking 30 blocks to the side now and then.
         run(context, server, who + "-sprint-thunder", PART_SECONDS, 0f, true, true, true);
         run(context, server, who + "-still-thunder", PART_SECONDS, 0f, false, false, true);
+        // A bass note block playing beside the player, standing and then walking past.
+        run(context, server, who + "-notes-settle", 2.0, 0f, false, false, false);
+        run(context, server, who + "-still-notes", PART_SECONDS, 0f, false, false, false, true);
+        run(context, server, who + "-walk-notes", PART_SECONDS, 180f, true, false, false, true);
     }
 
     private void run(ClientGameTestContext context, TestServerContext server, String name, double seconds,
                      float yaw, boolean walk, boolean sprint, boolean lightning) {
+        run(context, server, name, seconds, yaw, walk, sprint, lightning, false);
+    }
+
+    private void run(ClientGameTestContext context, TestServerContext server, String name, double seconds,
+                     float yaw, boolean walk, boolean sprint, boolean lightning, boolean notes) {
         context.getInput().lookAt(yaw, 0f);
         if (walk) context.getInput().holdKey(o -> o.keyUp);
         if (sprint) context.getInput().holdKey(o -> o.keySprint);
         mark(context, name);
         long start = deviceNanos(context);
-        double nextStrike = 1.0;
+        double nextStrike = 1.0, nextNote = 0.3;
+        int note = 0;
         while (deviceNanos(context) - start < seconds * 1e9) {
+            if (notes && (deviceNanos(context) - start) / 1e9 >= nextNote) {
+                // A note block's bass, three blocks to the side, played the way a note block plays it.
+                Vec3 at = context.computeOnClient(client -> client.player.position());
+                float pitch = new float[]{0.5f, 0.6f, 0.7f, 0.5f}[note++ % 4];
+                server.runCommand(String.format(Locale.ROOT, "playsound minecraft:block.note_block.bass record @a %.1f %.1f %.1f 3 %.2f", at.x + 3, at.y + 0.5, at.z, pitch));
+                nextNote += 0.4;
+            }
             if (lightning && (deviceNanos(context) - start) / 1e9 >= nextStrike) {
                 Vec3 at = context.computeOnClient(client -> client.player.position());
                 // Alternately 30 blocks off and close by (8 blocks): close thunder is the loudest sound there is.
