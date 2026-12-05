@@ -27,8 +27,6 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
     /** Wavefront: seconds the sound takes to reach the listener, and the device-clock time it should start at (0 = unset). */
     @Getter @lombok.Setter private float delaySeconds = 0f;
     @Getter @lombok.Setter private long startNanos = 0L;
-    /** Wavefront: when the game made the sound this stands in for, on the sound clock (0 = not known). See SoundRhythm. */
-    @Getter @lombok.Setter private long madeAtNanos = 0L;
     private boolean movingLastTick = false;
     /** Wavefront: for the subtitle. How loud the sound is to the listener (0 to 1), and whether walls clearly dulled it. */
     @Getter private volatile float subtitleHeard = 1f;
@@ -56,6 +54,14 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
     /** Wavefront: the echo copies of this sound, kept so they can follow it and stop with it. */
     @Getter private final java.util.List<RedPermeatedSoundInstance> echoCopies = new java.util.concurrent.CopyOnWriteArrayList<>();
     private boolean originalStopped = false, echoStopped = false;
+    /**
+     * Wavefront: true for a sound that keeps what it was worked out to be when it started, and
+     * is not looked at again as the listener moves. Used for rain: each drop is over in a second,
+     * and the rain as a whole follows the listener through the new drops.
+     */
+    @Getter @lombok.Setter private boolean keepFirstResult = false;
+    /** Wavefront: when this was made (System.nanoTime), for clearing away sounds that never played. */
+    @Getter private final long createdNanos = System.nanoTime();
     private int stopCountdown = -1;
 
     public RedPermeatedSoundInstance(Sound sound, SoundSource category, Vec3 position, float volume, float pitch, SoundInstance wrapped, float permeationIndex, float attenuationMultiplier) {
@@ -113,7 +119,7 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
         super.updateWrapped();
         tickCount++;
         if (super.isStopped() || Config.getInstance().updateTicks() == 0) return; // DONE or ticking sounds is off
-        if (tickCount % Config.getInstance().updateTicks() == 0) { // only update once every .1 second
+        if (tickCount % Config.getInstance().updateTicks() == 0 && !keepFirstResult) { // only update once every .1 second
             if (!RaycastingHelper.permeatedTickQueue.contains(this))
                 RaycastingHelper.permeatedTickQueue.add(this);
         }
@@ -237,7 +243,6 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
         RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(getSound(), getSource(),
                 position, volume, getPitch(), wrappedSound(), 1f, 1f);
         copy.setFixedEcho(true);
-        copy.setMadeAtNanos(madeAtNanos);
         return copy;
     }
 
@@ -258,13 +263,12 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
 
     public void updateMuffle() {
         if (bandMode) {
-            // Glide a fixed fraction of the way each tick so walking past a corner fades smoothly.
-            gain += (targetGain - gain) * 0.35f;
-            gainLF += (targetGainLF - gainLF) * 0.35f;
-            gainHF += (targetGainHF - gainHF) * 0.35f;
-            if (Math.abs(targetGain - gain) < 0.002f) gain = targetGain;
-            if (Math.abs(targetGainLF - gainLF) < 0.002f) gainLF = targetGainLF;
-            if (Math.abs(targetGainHF - gainHF) < 0.002f) gainHF = targetGainHF;
+            // Glide part of the way each tick so walking past a corner fades smoothly. The glide
+            // is in decibels, so it takes as long either way: going by plain loudness, a sound
+            // coming out from behind something jumped most of the way back in a single tick.
+            gain = glideDb(gain, targetGain);
+            gainLF = glideDb(gainLF, targetGainLF);
+            gainHF = glideDb(gainHF, targetGainHF);
             bassSend += (targetBassSend - bassSend) * 0.35f;
             if (Math.abs(targetBassSend - bassSend) < 0.002f) bassSend = targetBassSend;
             applyFilter();
@@ -295,6 +299,29 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
 
         if (sourceSet && AL10.alIsSource(id))
             fxHandler.applyMuffleToSource(id,1-permeationIndex);
+    }
+
+    /** Wavefront: anything at or below this (-60 dB) counts as silent for the glide. */
+    private static final float GLIDE_FLOOR = 0.001f;
+    /** Wavefront: the part of the way, in decibels, a filter setting goes towards its target each tick. */
+    private static final float GLIDE_PART = 0.35f;
+
+    /** Wavefront: one tick's move of a filter setting towards its target, in decibels. */
+    private static float glideDb(float now, float target) {
+        if (now == target) return target;
+        float from = Math.max(now, GLIDE_FLOOR), to = Math.max(target, GLIDE_FLOOR);
+        double fromDb = 20.0 * Math.log10(from), toDb = 20.0 * Math.log10(to);
+        double db = fromDb + (toDb - fromDb) * GLIDE_PART;
+        if (Math.abs(toDb - db) < 0.05) return target;
+        float next = (float) Math.pow(10.0, db / 20.0);
+        return target <= GLIDE_FLOOR && next <= GLIDE_FLOOR * 1.05f ? target : next;
+    }
+
+    @Override
+    protected double positionGlide() {
+        // A sound worked out again as the listener moves glides to where it is now heard from,
+        // rather than jumping there. Echo copies follow the listener and are placed every tick.
+        return bandMode && !fixedEcho ? GLIDE_PART : 1.0;
     }
 
     public void setSource(int id) {

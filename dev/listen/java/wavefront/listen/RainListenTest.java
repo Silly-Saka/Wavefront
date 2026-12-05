@@ -57,7 +57,7 @@ public class RainListenTest implements FabricClientGameTest {
     /** What was seen of Wavefront's rain sounds during one part. */
     private static final class Stats {
         int ticks, soundTicks, changes, over1, over3, over6, turns, dulled, heavilyDulled, started;
-        double sumAbsDb, roundSum, roundMost, holdSum;
+        double sumAbsDb, roundSum, roundMost;
         int rounds;
         double lastRound = -1;
         /** When each new rain sound is set to start, on the sound clock. */
@@ -121,12 +121,6 @@ public class RainListenTest implements FabricClientGameTest {
             }
             if (!"vanilla".equals(only)) {
                 setVanilla(context, false);
-                if (!"new".equals(env("WAVEFRONT_LISTEN_WAVEFRONT", "both"))) {
-                    // The mod as it was: each round's sounds started together when the round finished.
-                    setRhythm(context, false);
-                    runParts(context, server, "wavefront-old");
-                }
-                setRhythm(context, true);
                 runParts(context, server, "wavefront");
                 if ("1".equals(env("WAVEFRONT_LISTEN_ISOLATE", ""))) isolate(context, server);
             }
@@ -186,10 +180,6 @@ public class RainListenTest implements FabricClientGameTest {
                 }
             }
         });
-    }
-
-    private void setRhythm(ClientGameTestContext context, boolean on) {
-        context.runOnClient(client -> wavefront.mc.SoundRhythm.enabled = on);
     }
 
     /** Rain and thunder left to vanilla Minecraft (true), or worked on by Wavefront (false). */
@@ -261,7 +251,6 @@ public class RainListenTest implements FabricClientGameTest {
             st.roundMost = Math.max(st.roundMost, round);
             st.lastRound = round;
         }
-        st.holdSum += wavefront.mc.SoundRhythm.holdMillis();
         Vec3 ear = client.player.getEyePosition();
         Map<RedPermeatedSoundInstance, double[]> seen = new HashMap<>();
         for (RedPermeatedSoundInstance s : RaycastingHelper.soundPermInstanceMap.values()) {
@@ -371,13 +360,13 @@ public class RainListenTest implements FabricClientGameTest {
     private void writeStats(Path file) {
         writeLoudness(file.resolveSibling("loudness.tsv"));
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
-            w.println("part\tbunching\tmost_in_100ms\tticks_per_s\tround_ms\tround_most_ms\thold_ms\tplaying\tstarted_per_s\tmean_change_db\tover_1db_per_s\tover_3db_per_s\tover_6db_per_s\tturns_over_15deg_per_s\tdulled\theavily_dulled");
+            w.println("part\tbunching\tmost_in_100ms\tticks_per_s\tround_ms\tround_most_ms\tplaying\tstarted_per_s\tmean_change_db\tover_1db_per_s\tover_3db_per_s\tover_6db_per_s\tturns_over_15deg_per_s\tdulled\theavily_dulled");
             for (Map.Entry<String, Stats> e : stats.entrySet()) {
                 Stats s = e.getValue();
                 double secs = Math.max(1e-6, (s.lastNanos - s.firstNanos) / 1e9);
                 double[] spread = bunching(s.starts);
-                w.printf(Locale.ROOT, "%s\t%.2f\t%.0f\t%.1f\t%.0f\t%.0f\t%.0f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.1f\t%.1f\t%.2f\t%.2f%n",
-                        e.getKey(), spread[0], spread[1], s.ticks / secs, s.roundSum / Math.max(1, s.rounds), s.roundMost, s.holdSum / Math.max(1, s.ticks),
+                w.printf(Locale.ROOT, "%s\t%.2f\t%.0f\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.1f\t%.1f\t%.2f\t%.2f%n",
+                        e.getKey(), spread[0], spread[1], s.ticks / secs, s.roundSum / Math.max(1, s.rounds), s.roundMost,
                         s.soundTicks / (double) Math.max(1, s.ticks), s.started / secs,
                         s.sumAbsDb / Math.max(1, s.changes), s.over1 / secs, s.over3 / secs, s.over6 / secs, s.turns / secs,
                         s.dulled / (double) Math.max(1, s.soundTicks), s.heavilyDulled / (double) Math.max(1, s.soundTicks));

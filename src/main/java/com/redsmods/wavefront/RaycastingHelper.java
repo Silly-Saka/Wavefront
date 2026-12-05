@@ -218,32 +218,14 @@ public class RaycastingHelper {
             soundsToPlay.add(ready);
         }
 
-        // Wavefront: each sound is timed on the audio device's clock from when the game made it,
-        // held back by the same amount as every other sound and then by its own travel time. The
-        // gaps between sounds stay as the game made them, exact to one audio sample, however the
-        // background work bunched them up (see SoundRhythm). A sound whose moment has already
-        // gone by starts as soon as it can.
-        Config cfg = Config.getInstance();
-        boolean timed = cfg.wavePhysics && SoundClock.supported();
-        long now = timed ? SoundClock.now() : 0L;
-        if (now == 0L) timed = false;
-        long soonest = now + SoundClock.LEAD_NANOS;
-        long hold = 0L;
-        if (timed) {
-            for (SoundInstance newSound : soundsToPlay) {
-                if (newSound instanceof RedPermeatedSoundInstance s && !s.isFixedEcho()) wavefront.mc.SoundRhythm.waited(s.getMadeAtNanos(), now);
-            }
-            hold = wavefront.mc.SoundRhythm.hold(now);
-        }
+        // Wavefront: every sound started this tick is timed from the same instant on the audio
+        // device's clock, so the gaps between them are exact to one audio sample.
+        long reference = Config.getInstance().wavePhysics && Config.getInstance().soundDelay ? SoundClock.now() : 0L;
+        if (reference != 0L) reference += SoundClock.LEAD_NANOS;
 
         for (SoundInstance newSound : soundsToPlay) {
-            if (timed && newSound instanceof RedPermeatedSoundInstance s) {
-                double travel = cfg.soundDelay ? s.getDelaySeconds() : 0.0;
-                long made = s.getMadeAtNanos();
-                long start = made != 0L
-                        ? Math.max(soonest, SoundClock.startTime(made + hold, travel))
-                        : SoundClock.startTime(soonest, travel); // not known when it was made: timed from now, as before
-                if (cfg.soundDelay || made != 0L) s.setStartNanos(start);
+            if (reference != 0L && newSound instanceof RedPermeatedSoundInstance timed) {
+                timed.setStartNanos(SoundClock.startTime(reference, timed.getDelaySeconds()));
             }
             if (newSound instanceof RedTickableInstance stand) notProcd.remove(stand.original());
             client.getSoundManager().play(newSound);
@@ -540,7 +522,10 @@ public class RaycastingHelper {
         newSound.setMakerVelocity(wavefront.mc.Doppler.makerVelocity(original));
         if (wavefront.mc.SoundDots.on()) wavefront.mc.SoundDots.emit(world, player, playerPos, sourcePos, originalSound.getSource().name(), echoVolume, solved, false);
         newSound.setDelaySeconds(solved.seconds); // 343 blocks per second in air, faster under water
-        newSound.setMadeAtNanos(wavefront.mc.SoundRhythm.madeAt(original));
+        // Rain keeps what it was worked out to be when it started (see RedPermeatedSoundInstance).
+        if (originalSound.getSource() == net.minecraft.sounds.SoundSource.WEATHER && !wavefront.acoustics.Earshot.heardEverywhere(volume)) {
+            newSound.setKeepFirstResult(true);
+        }
         soundPermInstanceMap.put(original, newSound);
 
         if (Config.getInstance().debug == DebugType.ACTION_BAR) wavefront.mc.Platform.tell(Component.literal(
@@ -610,9 +595,8 @@ public class RaycastingHelper {
             double bang = wavefront.acoustics.BlastWave.bang(wavefront.mc.Platform.soundName(original), fullVolume, true, measure);
             if (bang <= 0.0) return;
             // If the answer was waited for, the bang is already on its way: the copies start that much sooner.
-            // (Not needed when the bang's own time is known: then every copy is timed from it anyway.)
             double waited = Math.max(0.0, (System.nanoTime() - madeAt) / 1e9);
-            if (waited < 0.02 || wavefront.mc.SoundRhythm.madeAt(original) != 0L) waited = 0.0;
+            if (waited < 0.02) waited = 0.0;
             wavefront.acoustics.BassField field = wavefront.mc.BassLayer.fieldFor(world, playerPos);
             if (field == null) return;
             // The bang's own bass at the listener: what gets through the main filter, plus what the bass channel adds.
@@ -632,7 +616,6 @@ public class RaycastingHelper {
                         Math.max(0.01f, volume), pitch, original, 1f, 1f);
                 copy.setFixedEcho(true);
                 copy.setBlastCopy(true);
-                copy.setMadeAtNanos(wavefront.mc.SoundRhythm.madeAt(original));
                 copy.setBandGains(0f, 1f, 1f, true); // nothing of it is heard directly: it is there for its bass alone
                 copy.setBassSend(copies[k], true);
                 copy.setSubtitleLook(0f, false); // and it gets no subtitle
@@ -673,7 +656,6 @@ public class RaycastingHelper {
                         originalSound.getSound(), originalSound.getSource(), echo.position,
                         Math.max(0.01f, volume), pitch, original, 1f, 1f);
                 copy.setFixedEcho(true);
-                copy.setMadeAtNanos(main.getMadeAtNanos());
                 copy.setEchoDirection(echo.direction);
                 copy.setEchoBounce(echo.bounce);
                 copy.setBandGains(echoFilterGain(echo.gain, volume), echo.gainLF, echo.gainHF, true);

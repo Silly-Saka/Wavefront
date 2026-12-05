@@ -140,7 +140,8 @@ public class RedTickableInstance implements TickableSoundInstance {
         }
 
         // Calculate how far we can move this tick
-        double moveDistance = Math.min(maxSpeed, distance);
+        double glide = positionGlide();
+        double moveDistance = Math.min(maxSpeed, glide >= 1.0 || distance < 0.02 ? distance : distance * glide);
 
         // Normalize the direction vector and scale by move distance
         double moveX = (deltaX / distance) * moveDistance;
@@ -151,6 +152,11 @@ public class RedTickableInstance implements TickableSoundInstance {
         x += moveX;
         y += moveY;
         z += moveZ;
+    }
+
+    /** Wavefront: the part of the way to its target the sound moves each tick (1 = all the way at once). */
+    protected double positionGlide() {
+        return 1.0;
     }
 
     public void updateVolume() {

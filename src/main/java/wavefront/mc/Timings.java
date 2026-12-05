@@ -60,7 +60,7 @@ public final class Timings {
         roundBegan = System.nanoTime();
     }
 
-    /** That round is over: every sound in it has been worked out. */
+    /** That round is over: every sound in it has been worked out and is ready to play. */
     public static void roundEnds() {
         if (roundBegan == 0L) return;
         lastRoundMs = (System.nanoTime() - roundBegan) / 1e6;
@@ -110,8 +110,8 @@ public final class Timings {
             if (chosen.showTimings) {
                 String quality = !chosen.autoQuality ? "off" : level == 0 ? "full" : level == 1 ? "lighter" : "lightest";
                 Platform.tell(Component.literal(String.format(
-                        "Wavefront | game thread %.1f ms a tick (worst %.1f) | %d sounds, %.1f ms each, %d cut short | rounds up to %.0f ms, sounds held %.0f ms | bass run %.0f ms | background %.0f%% of CPU | %d fps | automatic quality: %s",
-                        gameMs, worst, sounds, soundMs, cutShort, rounds, SoundRhythm.holdMillis(), BassLayer.lastMillis, busy * 100, fps, quality)), true);
+                        "Wavefront | game thread %.1f ms a tick (worst %.1f) | %d sounds, %.1f ms each, %d cut short | rounds up to %.0f ms | bass run %.0f ms | background %.0f%% of CPU | %d fps | automatic quality: %s",
+                        gameMs, worst, sounds, soundMs, cutShort, rounds, BassLayer.lastMillis, busy * 100, fps, quality)), true);
             }
         } catch (Throwable ignored) {
             // measuring must never get in the way of the thing being measured

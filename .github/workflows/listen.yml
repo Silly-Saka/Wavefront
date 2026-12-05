@@ -20,9 +20,6 @@ on:
       terrain:
         description: '"flat" ground, or "terraces" (low grassy steps with trees, like a hillside meadow)'
         default: 'terraces'
-      wavefront:
-        description: '"both" plays the mod as it was before the latest change and as it is now; "new" only as it is now'
-        default: 'both'
       isolate:
         description: '"1" to also switch features off one at a time'
         default: ''
@@ -59,7 +56,6 @@ jobs:
           WAVEFRONT_LISTEN_SECONDS: ${{ inputs.seconds }}
           WAVEFRONT_LISTEN_ONLY: ${{ inputs.only }}
           WAVEFRONT_LISTEN_TERRAIN: ${{ inputs.terrain }}
-          WAVEFRONT_LISTEN_WAVEFRONT: ${{ inputs.wavefront }}
           WAVEFRONT_LISTEN_ISOLATE: ${{ inputs.isolate }}
         run: |
           mkdir -p listen-out

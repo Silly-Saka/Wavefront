@@ -471,6 +471,20 @@ public final class AcousticSolver {
         return medium == null ? Medium.AIR.speed : medium.speed;
     }
 
+    /**
+     * How far above the spot where it lands a rain sound is heard from, in blocks.
+     *
+     * Rain is not a sound from one point. It is drops landing on everything around: the ground,
+     * the grass, the top and the face of every step and ledge, the leaves. The game samples it at
+     * about seven points a second, each standing for the rain over the area around it. Heard from
+     * the very surface, a third of those points on uneven ground were hidden behind a one-block
+     * step (worked out for a terraced hillside) and came out muffled, though the rain on the step
+     * in front of them would not be. Rain then sounded patchy, and while walking it kept cutting
+     * in and out as points went in and out of view. From a block up, an eighth are hidden: about
+     * as many as are really behind something big enough to block the rain around them too.
+     */
+    private static final double RAIN_ABOVE = 1.0;
+
     /** How far above a lightning strike the thunder may be placed, in blocks, and in what steps it is tried. */
     private static final int THUNDER_HIGHEST = 96, THUNDER_STEP = 16;
 
@@ -481,7 +495,7 @@ public final class AcousticSolver {
      * is inside the ground. From there nearly every rain sound has one to four blocks of earth
      * between it and the listener's ears (on flat ground, 416 of the 441 spots the game picks
      * from), so it was muffled or had to be bent round an edge that is not there. Rain is heard
-     * from where it lands: the top of that block. The one case left alone is the game's own
+     * from a block above where it lands (see RAIN_ABOVE). The one case left alone is the game's own
      * "rain overhead" sound, which it plays when the listener is under cover and the rain is
      * landing higher up; that sound already stands for rain heard through a roof.
      *
@@ -519,7 +533,7 @@ public final class AcousticSolver {
                 return source;
             }
             double top = cell.getY() + (shape.isEmpty() ? 1.0 : shape.max(Direction.Axis.Y));
-            return new Vec3(source.x, top + 0.05, source.z);
+            return new Vec3(source.x, top + RAIN_ABOVE, source.z);
         } catch (Throwable t) {
             return source; // a part of the world that is not loaded: the sound stays where the game put it
         }

@@ -126,8 +126,6 @@ public abstract class SoundSystemMixin {
                 }
                 soundQueue.offer(soundData);
                 notProcd.add(sound);
-                // Wavefront: when the game made it, so it is played in the same rhythm (see SoundRhythm).
-                wavefront.mc.SoundRhythm.made(sound);
 
 
 
@@ -170,8 +168,10 @@ public abstract class SoundSystemMixin {
     }
 
     @org.spongepowered.asm.mixin.Unique
+    private int wavefront$tidyTicks = 0;
+
+    @org.spongepowered.asm.mixin.Unique
     private void wavefront$soundTick(Minecraft client, boolean paused) {
-        wavefront.mc.SoundRhythm.newTick();
         // Cast rays from player and detect entities
         double speedOfSound = wavefront.mc.AcousticSolver.speedOfSoundAt(client.level, client.player.getEyePosition());
         wavefront.mc.Doppler.tick(client.player.getEyePosition(), paused, speedOfSound);
@@ -210,6 +210,14 @@ public abstract class SoundSystemMixin {
 
         // Wavefront: the blast wave's bass copies must stay out of the reverb. Forget the finished ones first.
         wavefront.mc.Blast.tidy(copy -> instanceToChannel.containsKey(copy));
+        // Wavefront: forget the sounds that have finished. A sound that just plays out was never
+        // taken off this list, so it grew by about seven entries a second in the rain, for good.
+        if (++wavefront$tidyTicks >= 20) {
+            wavefront$tidyTicks = 0;
+            long now = System.nanoTime();
+            soundPermInstanceMap.values().removeIf(s -> !instanceToChannel.containsKey(s)
+                    && (s.alSource() != -1 || now - s.getCreatedNanos() > 30_000_000_000L));
+        }
         if (Config.getInstance().reverb)
             updateActiveSources(); // Brute force reverb to ALL sounds
     }
@@ -345,7 +353,6 @@ public abstract class SoundSystemMixin {
         fxHandler.efxInitialized = false;
         fxHandler.initializeReverb();
         wavefront.mc.SoundClock.reset();
-        wavefront.mc.SoundRhythm.reset();
         wavefront.mc.SoundMeasures.reset();
         wavefront.mc.Doppler.reset();
         wavefront.mc.ListenerState.reset();
