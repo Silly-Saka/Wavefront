@@ -76,7 +76,7 @@ public class RainListenTest implements FabricClientGameTest {
         final List<double[]> loudness = new ArrayList<>();
         int echoCopies, rainSounds;
         double bassSum;
-        long firstNanos, lastNanos;
+        long firstNanos, lastNanos, firstWall, lastWall;
     }
 
     @Override
@@ -375,8 +375,13 @@ public class RainListenTest implements FabricClientGameTest {
         if (tickTimes != null) tickTimes.printf(Locale.ROOT, "%.4f%n", SoundClock.now() / 1e9);
         Stats st = stats.computeIfAbsent(part, k -> new Stats());
         long now = SoundClock.now();
-        if (st.ticks == 0) st.firstNanos = now;
+        long wall = System.nanoTime();
+        if (st.ticks == 0) {
+            st.firstNanos = now;
+            st.firstWall = wall;
+        }
         st.lastNanos = now;
+        st.lastWall = wall;
         st.ticks++;
         long taken = wavefront.mc.SoundRhythm.taken.get();
         if (lastTaken >= 0) st.taken += taken - lastTaken;
@@ -537,11 +542,14 @@ public class RainListenTest implements FabricClientGameTest {
 
     private void writeCounts(Path file) {
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
-            w.println("part\ttaken_in_per_s\tmod_weather_per_s\tmod_other_per_s\tmod_other_mean_volume\tvanilla_weather_per_s\tvanilla_other_per_s\tvanilla_other_mean_volume");
+            w.println("part\taudio_keeps_up\ttaken_in_per_s\tmod_weather_per_s\tmod_other_per_s\tmod_other_mean_volume\tvanilla_weather_per_s\tvanilla_other_per_s\tvanilla_other_mean_volume");
             for (Map.Entry<String, Stats> e : stats.entrySet()) {
                 Stats s = e.getValue();
                 double secs = Math.max(1e-6, (s.lastNanos - s.firstNanos) / 1e9);
-                w.printf(Locale.ROOT, "%s\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.2f%n", e.getKey(), s.taken / secs, s.modWeather / secs, s.modOther / secs,
+                // The audio library's clock against the real one: below 1, it is not mixing fast
+                // enough to keep up (a player hears that as stutter).
+                double keepsUp = (s.lastNanos - s.firstNanos) / (double) Math.max(1L, s.lastWall - s.firstWall);
+                w.printf(Locale.ROOT, "%s\t%.3f\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.2f%n", e.getKey(), keepsUp, s.taken / secs, s.modWeather / secs, s.modOther / secs,
                         s.modOtherVolume / Math.max(1, s.modOther), s.plainWeather / secs, s.plainOther / secs, s.plainOtherVolume / Math.max(1, s.plainOther));
             }
         } catch (IOException ignored) {
