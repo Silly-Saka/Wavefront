@@ -91,9 +91,12 @@ public class RainListenTest implements FabricClientGameTest {
         }
 
         context.runOnClient(client -> {
-            // Full volume, whatever the test framework set.
+            // Full volume for the weather; everything else silent unless asked for, so that the
+            // recording is rain and thunder alone (footsteps, animals and the like would hide it).
+            boolean everything = "0".equals(env("WAVEFRONT_LISTEN_WEATHER_ONLY", "1"));
             for (SoundSource source : SoundSource.values()) {
-                client.options.getSoundSourceOptionInstance(source).set(1.0);
+                boolean keep = everything || source == SoundSource.MASTER || source == SoundSource.WEATHER;
+                client.options.getSoundSourceOptionInstance(source).set(keep ? 1.0 : 0.0);
             }
             client.options.renderDistance().set(4);
             // Steps up one block are taken by jumping, as a player walking about would.
