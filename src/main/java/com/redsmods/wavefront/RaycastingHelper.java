@@ -517,12 +517,14 @@ public class RaycastingHelper {
             volume *= Math.max(0f, 1f - solved.pathLength / range);
         }
 
-        // Thunder's recording already holds its own rumble and rolling echoes. Given the mod's extra
-        // bass and echo copies on top, close lightning came out about 7 dB louder than vanilla and
-        // set off the game's loudness limiter, which turned every other sound down and back up with
-        // each rumble: heard as sound cutting in and out. Thunder gets neither (it keeps the reverb).
+        // Lightning's recordings (the thunder and the crack of the strike) already hold their own
+        // rumble and rolling echoes. Given the mod's extra bass and echo copies on top, close
+        // lightning came out about 10 dB louder than vanilla and set off the game's loudness
+        // limiter, which turned every other sound down and back up with each rumble: heard as sound
+        // cutting in and out. Lightning gets neither (it keeps the reverb). Rain is played far
+        // quieter than 1, lightning at 1 or more.
         boolean thunder = originalSound.getSource() == net.minecraft.sounds.SoundSource.WEATHER
-                && wavefront.acoustics.Earshot.heardEverywhere(originalSound instanceof RedPermeatedSoundInstance p ? p.getVolume() : volume);
+                && (originalSound instanceof RedPermeatedSoundInstance p ? p.getVolume() : volume) >= 1f;
         float bassSend = thunder ? 0f : solved.bassSend; // (solved may be shared with other sounds: not changed)
 
         if (originalSound instanceof RedPermeatedSoundInstance) { // a sound that is already playing
