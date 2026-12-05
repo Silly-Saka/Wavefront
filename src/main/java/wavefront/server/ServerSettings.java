@@ -45,10 +45,19 @@ public final class ServerSettings {
     public boolean farTerrain = true;
     /** How far out, in chunks. Only chunks the server has loaded are sent, so its view distance is the real limit. */
     public int farTerrainRange = 32;
+    /**
+     * Work out how each sound reaches each player with Wavefront on the server, with the
+     * server's own physics settings, and send them the answer. Off unless the server turns it on,
+     * since it costs the server time. Players can still turn it off for themselves.
+     */
+    public boolean serverCalculations = false;
+    /** The most milliseconds of each 50 ms tick spent on it. */
+    public float serverCalculationsBudget = 10f;
 
     /** The most Sound Dot Amount a player can choose in their own settings. */
     public static final float MOST_DOTS = 3.0f;
     public static final int MOST_TERRAIN_RANGE = 128;
+    public static final float LEAST_BUDGET = 0.5f, MOST_BUDGET = 40f;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
@@ -66,6 +75,8 @@ public final class ServerSettings {
                     if (o.has("soundPaths")) s.soundPaths = o.get("soundPaths").getAsBoolean();
                     if (o.has("farTerrain")) s.farTerrain = o.get("farTerrain").getAsBoolean();
                     if (o.has("farTerrainRange")) s.farTerrainRange = clampRange(o.get("farTerrainRange").getAsInt());
+                    if (o.has("serverCalculations")) s.serverCalculations = o.get("serverCalculations").getAsBoolean();
+                    if (o.has("serverCalculationsBudget")) s.serverCalculationsBudget = clampBudget(o.get("serverCalculationsBudget").getAsFloat());
                 }
             }
             s.save(file); // adds any setting the file did not have yet
@@ -87,12 +98,18 @@ public final class ServerSettings {
             o.addProperty("soundPaths", soundPaths);
             o.addProperty("farTerrain", farTerrain);
             o.addProperty("farTerrainRange", farTerrainRange);
+            o.addProperty("serverCalculations", serverCalculations);
+            o.addProperty("serverCalculationsBudget", serverCalculationsBudget);
             try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
                 GSON.toJson(o, w);
             }
         } catch (Exception e) {
             org.slf4j.LoggerFactory.getLogger("wavefront").warn("Wavefront: could not save {}", file, e);
         }
+    }
+
+    public static float clampBudget(float value) {
+        return Math.max(LEAST_BUDGET, Math.min(MOST_BUDGET, value));
     }
 
     public static int clampRange(int value) {

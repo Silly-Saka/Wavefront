@@ -31,6 +31,11 @@ public final class ServerLimits {
             if (message == null || !(message.getContents() instanceof TranslatableContents t)) return false;
             String key = t.getKey();
             if (WavefrontServer.NOTICE_KEY.equals(key)) return true; // "get Wavefront": this player has it
+            if (WavefrontServer.SOLVED_KEY.equals(key)) {
+                Object[] args = t.getArgs();
+                if (args.length >= 1) ServerSolves.accept(text(args[0]));
+                return true;
+            }
             if (WavefrontServer.TERRAIN_KEY.equals(key)) {
                 Object[] args = t.getArgs();
                 if (args.length >= 2) ServerTerrain.accept(text(args[0]), text(args[1]));
@@ -42,6 +47,7 @@ public final class ServerLimits {
                 String a = text(arg);
                 if (a.startsWith("dots=")) dots = Math.max(0f, Float.parseFloat(a.substring(5)));
                 else if (a.startsWith("paths=")) paths = Boolean.parseBoolean(a.substring(6));
+                else if (a.startsWith("calc=")) ServerSolves.offered(Boolean.parseBoolean(a.substring(5)));
             }
             if (!heard) sayHello();
             heard = true;

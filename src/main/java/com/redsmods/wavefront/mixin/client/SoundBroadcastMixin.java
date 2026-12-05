@@ -1,0 +1,37 @@
+package com.redsmods.wavefront.mixin.client;
+
+import dev.kikugie.fletching_table.annotation.MixinEnvironment;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Wavefront, on the server (the one hook that is not in the player's game, despite the package
+ * name every hook shares): sees each sound the server sends to the players near it, so that with
+ * serverCalculations on it can work out how the sound reaches each of them
+ * (wavefront.server.ServerCalculations). Only looks; the sound goes out as it would anyway.
+ */
+@MixinEnvironment(type = MixinEnvironment.Env.MAIN)
+@Mixin(PlayerList.class)
+public abstract class SoundBroadcastMixin {
+    @Shadow @Final private MinecraftServer server;
+
+    @Inject(method = "broadcast", at = @At("HEAD"), require = 0)
+    private void wavefront$sound(Player except, double x, double y, double z, double radius, ResourceKey<Level> dimension,
+                                 Packet<?> packet, CallbackInfo ci) {
+        try {
+            wavefront.server.ServerCalculations.broadcast(server, except, x, y, z, radius, dimension, packet);
+        } catch (Throwable ignored) {
+            // the sound goes out as usual
+        }
+    }
+}

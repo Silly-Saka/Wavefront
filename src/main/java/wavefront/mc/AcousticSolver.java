@@ -72,7 +72,7 @@ public final class AcousticSolver {
         /** How long the sound took to arrive, in seconds. Shorter than the path suggests if part of it was under water. */
         public final float seconds;
 
-        Solved(Vec3 position, float gain, float gainLF, float gainHF, float pathLength, float seconds) {
+        public Solved(Vec3 position, float gain, float gainLF, float gainHF, float pathLength, float seconds) {
             this.position = position;
             this.gain = gain;
             this.gainLF = gainLF;
@@ -139,7 +139,7 @@ public final class AcousticSolver {
         synchronized (AcousticSolver.class) {
             if (database != null || databaseFailed) return database;
             try {
-                Path override = Platform.configDir().resolve(OVERRIDE_FILE);
+                Path override = Common.configDir().resolve(OVERRIDE_FILE);
                 if (Files.isRegularFile(override)) {
                     try (Reader r = Files.newBufferedReader(override, StandardCharsets.UTF_8)) {
                         database = AcousticDatabase.load(r);
@@ -193,7 +193,7 @@ public final class AcousticSolver {
             // A block the database has never heard of (usually from another mod): try its tags,
             // then guess from the sound it makes when you walk on it.
             for (Map.Entry<String, String> e : db.tagFallbacks().entrySet()) {
-                TagKey<Block> tag = Platform.blockTag(e.getKey());
+                TagKey<Block> tag = Common.blockTag(e.getKey());
                 if (tag != null && state.is(tag)) {
                     material = db.material(e.getValue());
                     break;
@@ -202,7 +202,7 @@ public final class AcousticSolver {
             if (material == null) material = db.material(materialFromSoundType(state.getSoundType()));
             if (material == null) material = db.fallbackMaterial();
         }
-        if (unknown && guess && fill < 0 && !material.name.equals("glass")) {
+        if (unknown && guess && fill < 0 && !material.name.equals("glass") && WavefrontMod.CLIENT) { // (a server has no textures)
             // Guess how open it is from how much of its texture is see-through. Glass is see-through and shut.
             Double open = TextureOpenness.of(block);
             if (open == null) return new BlockInfo(material, fill); // not looked at yet: go by its shape this once
@@ -231,7 +231,7 @@ public final class AcousticSolver {
      * Works out how the sound at {@code source} reaches {@code listener}.
      * Safe to call from the mod's worker threads (it only reads the world, as the ray caster does).
      */
-    public static Solved solve(Level level, Player player, Vec3 listener, Vec3 source) {
+    public static Solved solve(Level level, net.minecraft.world.entity.Entity player, Vec3 listener, Vec3 source) {
         return solve(level, player, listener, source, 0L);
     }
 
@@ -250,12 +250,17 @@ public final class AcousticSolver {
      *
      * @param deadline a moment (System.nanoTime) after which searching stops, or 0 for no limit
      */
-    public static Solved solveShared(Level level, Player player, Vec3 listener, Vec3 source, long deadline) {
+    public static Solved solveShared(Level level, net.minecraft.world.entity.Entity player, Vec3 listener, Vec3 source, long deadline) {
         return solveShared(level, player, listener, source, deadline, 0.0);
     }
 
     /** @param coupling how much of the sound goes into the block it touches (see {@link StructureBorne#coupling}) */
-    public static Solved solveShared(Level level, Player player, Vec3 listener, Vec3 source, long deadline, double coupling) {
+    public static Solved solveShared(Level level, net.minecraft.world.entity.Entity player, Vec3 listener, Vec3 source, long deadline, double coupling) {
+        if (WavefrontMod.CLIENT) {
+            // On a server that works out sounds for its players: its answer, once it has come.
+            Solved fromServer = ServerSolves.find(source, listener);
+            if (fromServer != null) return fromServer;
+        }
         long key = BlockPos.asLong((int) Math.floor(source.x * 4), (int) Math.floor(source.y * 4), (int) Math.floor(source.z * 4));
         if (recent.size() > 512) {
             long cutoff = System.nanoTime() - 5 * RECENT_NANOS;
@@ -275,12 +280,12 @@ public final class AcousticSolver {
      * @param deadline a moment (System.nanoTime) after which the search for ways round obstacles
      *                 stops, or 0 for no limit. A result cut short this way is marked partial.
      */
-    public static Solved solve(Level level, Player player, Vec3 listener, Vec3 source, long deadline) {
+    public static Solved solve(Level level, net.minecraft.world.entity.Entity player, Vec3 listener, Vec3 source, long deadline) {
         return solve(level, player, listener, source, deadline, 0.0);
     }
 
     /** @param coupling how much of the sound goes into the block it touches; 0 for sounds that only move air */
-    public static Solved solve(Level level, Player player, Vec3 listener, Vec3 source, long deadline, double coupling) {
+    public static Solved solve(Level level, net.minecraft.world.entity.Entity player, Vec3 listener, Vec3 source, long deadline, double coupling) {
         float straight = (float) listener.distanceTo(source);
         AcousticDatabase db = database();
         if (db == null || straight < 0.05f) return new Solved(source, 1f, 1f, 1f, straight, straight / 343f);
@@ -303,16 +308,16 @@ public final class AcousticSolver {
                 || isFluid(mediumAt(level, db, new BlockPos.MutableBlockPos(), source.x, source.y, source.z)));
         Propagation.Arrival straightArrival = Propagation.straight(src, straight, throughWalls);
         // Hills past the loaded chunks, for sounds from far away (only known with Distant Horizons).
-        Ridge.Crossing hills = cfg.farTerrain && !vacuum && straight > FAR_TERRAIN_FROM
+        Ridge.Crossing hills = WavefrontMod.CLIENT && cfg.farTerrain && !vacuum && straight > FAR_TERRAIN_FROM
                 ? FarTerrain.crossing(level, listener, source) : null;
         if (hills != null) straightArrival = overHills(straightArrival, hills, listener, source, straight);
         if (wet) applyMedia(level, db, cfg, straightArrival, src, lis);
         arrivals.add(straightArrival);
         if (!direct.blocked() && hills == null && !vacuum) { // in plain view
-            if (Visualiser.wantsPaths()) Visualiser.record(source, listener, false, null, null);
+            if (WavefrontMod.CLIENT && Visualiser.wantsPaths()) Visualiser.record(source, listener, false, null, null);
             return finish(level, listener, lis, src, arrivals, cfg, listenerIn, wet, null);
         }
-        List<double[][]> drawn = Visualiser.wantsPaths() ? new java.util.ArrayList<>() : null;
+        List<double[][]> drawn = WavefrontMod.CLIENT && Visualiser.wantsPaths() ? new java.util.ArrayList<>() : null;
 
         // Only look for ways round when the walls take away a meaningful amount (more than about 6 dB).
         double midThrough = (throughWalls[3] + throughWalls[4] + throughWalls[5]) / 3.0;
@@ -410,7 +415,7 @@ public final class AcousticSolver {
 
         // Bass. The wave simulation is for sound in air, so anything touching water keeps the wall figures.
         double[] wave = null, usual = null;
-        if (cfg.waveBass && !wet) {
+        if (cfg.waveBass && !wet && WavefrontMod.CLIENT) { // (the wave grid lives in the player's game)
             BassLayer.want();
             BassField field = BassLayer.fieldFor(level, listener);
             if (field != null) {
@@ -554,7 +559,7 @@ public final class AcousticSolver {
      *
      * @param everywhere true for a sound the game plays to be heard from any distance, which among weather sounds is thunder
      */
-    public static Vec3 weatherLeavesFrom(Level level, Player player, Vec3 listener, Vec3 source, boolean everywhere) {
+    public static Vec3 weatherLeavesFrom(Level level, net.minecraft.world.entity.Entity player, Vec3 listener, Vec3 source, boolean everywhere) {
         try {
             if (everywhere) {
                 for (int up = 0; up <= THUNDER_HIGHEST; up += THUNDER_STEP) {
@@ -720,7 +725,7 @@ public final class AcousticSolver {
      *
      * @param loudness how loud the sound itself is at the listener before any walls (0..1)
      */
-    public static List<EchoResult> echoes(Level level, Player player, Vec3 listener, Vec3 source, float loudness) {
+    public static List<EchoResult> echoes(Level level, net.minecraft.world.entity.Entity player, Vec3 listener, Vec3 source, float loudness) {
         List<EchoResult> found = new java.util.ArrayList<>();
         Config cfg = Config.getInstance();
         AcousticDatabase db = database();
@@ -889,13 +894,13 @@ public final class AcousticSolver {
         private static final byte OPEN_EMPTY = 0, OPEN_PARTIAL = 1, CLOSED = 2;
 
         private final Level level;
-        private final Player player;
+        private final net.minecraft.world.entity.Entity player;
         private final AcousticDatabase db;
         private final OwnBlock sourceCell;
         private final Map<Long, Byte> cells = new HashMap<>();
         private final BlockPos.MutableBlockPos scratch = new BlockPos.MutableBlockPos();
 
-        WorldView(Level level, Player player, AcousticDatabase db, OwnBlock sourceCell) {
+        WorldView(Level level, net.minecraft.world.entity.Entity player, AcousticDatabase db, OwnBlock sourceCell) {
             this.level = level;
             this.player = player;
             this.db = db;

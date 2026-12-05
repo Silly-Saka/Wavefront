@@ -16,7 +16,7 @@ public class Config {
      * YetAnotherConfigLib wrote it, so settings from older versions of the mod carry over.
      */
     public static final SettingsFile<Config> CONFIG = new SettingsFile<>(Config.class, SerialEntry.class,
-            () -> wavefront.mc.Platform.configDir().resolve("Wavefront.json5"));
+            () -> wavefront.mc.Common.configDir().resolve("Wavefront.json5"));
 
     // ------------------------------------------------------------------ presets
     //
@@ -28,7 +28,7 @@ public class Config {
     /** Options that are the player's own and never change with the Quality preset. */
     private static final java.util.Set<String> PERSONAL = java.util.Set.of("qualityPreset", "debug", "reverbTuning",
             "soundBlacklist", "soundTickBlacklist", "volumeMultiplier", "disableFXOnUI", "voicechatReverbSelf",
-            "showSoundPaths", "showBassField", "soundDots", "soundDotAmount", "physicsSubtitles", "showTimings");
+            "showSoundPaths", "showBassField", "soundDots", "soundDotAmount", "physicsSubtitles", "showTimings", "serverCalculations");
 
     /** What the player chose: the saved settings with the Quality preset applied. */
     private static volatile Config effective;
@@ -488,6 +488,11 @@ public class Config {
     @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
     @CustomDescription("yacl3.config.wavefront:config.autoQuality.description")
     @SerialEntry public boolean autoQuality = false;
+
+    @AutoGen(category = "performance", group = "main")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.serverCalculations.description")
+    @SerialEntry public boolean serverCalculations = true;
 
     // ===== Voice Chat tab =====
     @AutoGen(category = "voicechat", group = "main")

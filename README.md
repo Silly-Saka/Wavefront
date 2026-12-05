@@ -70,6 +70,8 @@ Wavefront keeps Sound Physics Perfected's ray-traced reverb system while adding 
 
 Wavefront is a client mod: it works on any server, including vanilla ones. It can also be put on a server (optional). Players without it can still join, and get a chat message saying where to get it (`modMessage`), unless the server turns them away (`requireMod`). The server can limit Sound Dots (`soundDots`, 0 turns them off) and allow the sound-path views (`soundPaths`). It also sends players who have Wavefront the height of the ground in the chunks it has loaded past their render distance (`farTerrain`, `farTerrainRange`), so far gunshots and explosions bend over distant hills without Distant Horizons. Settings are in `config/wavefront-server.json` and can be changed with `/wavefront` from the server console or by operators in game; `/wavefront help` lists the commands.
 
+With `serverCalculations` on (off unless the server turns it on), the server also works out how each sound it sends reaches each player with Wavefront, at the server's own quality, and sends them the answer: their game plays the sound straight away and glides to the server's answer a moment later. That helps slow computers, and players can turn it off in their settings (Let the Server Work Out Sounds). `serverCalculationsBudget` caps the time it takes from each tick (10 ms unless changed), and it never makes the server load land. The server's physics settings are its own `config/Wavefront.json5`, if it has one. `/wavefront testSound` works out one sound and says how long it took.
+
 ## Configuration
 
 Settings are available through Mod Menu on Fabric, and through the mod list on NeoForge and Forge.

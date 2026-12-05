@@ -28,6 +28,8 @@ import java.nio.file.Path;
  *       whether the sound-path and bass-field views may be used ({@code soundPaths}).</li>
  *   <li>The height of the ground the server has loaded past each player's render distance, for
  *       players who have Wavefront, so far sounds bend over distant hills ({@code farTerrain}).</li>
+ *   <li>Working out sounds for players who ask, at the server's quality ({@code serverCalculations},
+ *       see ServerCalculations).</li>
  *   <li>The {@code /wavefront} command, from the server console or in game for operators, with
  *       {@code /wavefront help} listing what it does.</li>
  * </ul>
@@ -46,6 +48,7 @@ public final class WavefrontServer {
     public static final String NOTICE_KEY = "wavefront.server.notice";
     public static final String LIMITS_KEY = "wavefront.server.limits";
     public static final String TERRAIN_KEY = TerrainFeed.KEY;
+    public static final String SOLVED_KEY = ServerCalculations.KEY;
 
     /** The command a player's Wavefront sends on joining a server that runs it, so the server knows it is there. */
     public static final String HELLO = "wavefront_client";
@@ -89,6 +92,7 @@ public final class WavefrontServer {
             server = player.level().getServer();
             startFeeding();
             HAVE_IT.remove(player.getUUID());
+            ServerCalculations.left(player.getUUID());
             sendLimits(player); // a player with Wavefront answers this with the hello command
             ServerSettings s = settings();
             if (s.requireMod) checkLater(player);
@@ -145,7 +149,8 @@ public final class WavefrontServer {
     static void sendLimits(ServerPlayer player) {
         ServerSettings s = settings();
         Component limits = Component.translatableWithFallback(LIMITS_KEY, "",
-                "dots=" + s.soundDots, "paths=" + s.soundPaths);
+                "dots=" + s.soundDots, "paths=" + s.soundPaths,
+                "calc=" + (s.serverCalculations && player.level().getServer() != null && player.level().getServer().isDedicatedServer()));
         player.sendSystemMessage(limits, true);
     }
 
@@ -192,6 +197,9 @@ public final class WavefrontServer {
             {"/wavefront soundPaths <on|off>", "allow the sound-path and bass-field views (off: they show sounds through walls)"},
             {"/wavefront farTerrain <on|off>", "send players with Wavefront the height of far ground the server has loaded, so far gunshots and explosions bend over hills past their render distance"},
             {"/wavefront farTerrainRange <chunks>", "how far out (0 to 128); the server's view distance is the real limit"},
+            {"/wavefront serverCalculations <on|off>", "work out how each sound reaches each player with Wavefront here on the server, at the server's quality (helps slow computers; players can turn it off)"},
+            {"/wavefront serverCalculationsBudget <ms>", "the most time a tick may spend on it (0.5 to 40, usually 10); sounds past that are left to the player's own game"},
+            {"/wavefront testSound", "work out one sound where you stand (or at spawn) and say how long it took"},
             {"/wavefront reload", "read wavefront-server.json again after editing it"},
     };
 
@@ -237,6 +245,20 @@ public final class WavefrontServer {
             settings().farTerrainRange = ServerSettings.clampRange(IntegerArgumentType.getInteger(c, "chunks"));
             return saved(c, "farTerrainRange", String.valueOf(settings().farTerrainRange));
         })));
+        root.then(Commands.literal("serverCalculations").then(onOff(c -> {
+            settings().serverCalculations = bool(c);
+            sendLimitsToAll();
+            return saved(c, "serverCalculations", settings().serverCalculations ? "on" : "off");
+        })));
+        root.then(Commands.literal("serverCalculationsBudget").then(Commands.argument("ms", FloatArgumentType.floatArg(ServerSettings.LEAST_BUDGET, ServerSettings.MOST_BUDGET)).executes(c -> {
+            settings().serverCalculationsBudget = ServerSettings.clampBudget(FloatArgumentType.getFloat(c, "ms"));
+            return saved(c, "serverCalculationsBudget", String.valueOf(settings().serverCalculationsBudget));
+        })));
+        root.then(Commands.literal("testSound").executes(c -> {
+            net.minecraft.server.level.ServerLevel level = c.getSource().getLevel();
+            net.minecraft.world.phys.Vec3 at = c.getSource().getPosition();
+            return reply(c, ServerCalculations.test(level, at));
+        }));
         dispatcher.register(root);
         // What a player's Wavefront sends on joining, so the server knows it is there. Anyone may
         // send it; it only tells the server this player has the mod.
@@ -244,7 +266,12 @@ public final class WavefrontServer {
             ServerPlayer player = c.getSource().getPlayer();
             if (player != null) HAVE_IT.add(player.getUUID());
             return 1;
-        })));
+        })).then(Commands.literal("calculations").then(Commands.argument("value", StringArgumentType.word()).executes(c -> {
+            // Their Wavefront asks for (or stops asking for) the server's answers.
+            ServerPlayer player = c.getSource().getPlayer();
+            if (player != null) ServerCalculations.want(player.getUUID(), bool(c));
+            return 1;
+        }))));
     }
 
     /** An "on" or "off" argument. */
@@ -280,7 +307,10 @@ public final class WavefrontServer {
         ServerSettings s = settings();
         return reply(c, "modMessage " + (s.modMessage ? "on" : "off") + ", requireMod " + (s.requireMod ? "on" : "off") + ", modLink " + s.modLink
                 + ", soundDots " + s.soundDots + ", soundPaths " + (s.soundPaths ? "on" : "off")
-                + ", farTerrain " + (s.farTerrain ? "on" : "off") + ", farTerrainRange " + s.farTerrainRange);
+                + ", farTerrain " + (s.farTerrain ? "on" : "off") + ", farTerrainRange " + s.farTerrainRange
+                + ", serverCalculations " + (s.serverCalculations ? "on" : "off") + ", serverCalculationsBudget " + s.serverCalculationsBudget
+                + " (players using it: " + ServerCalculations.WANTED.size() + "; sounds worked out: " + ServerCalculations.solved
+                + ", left to players for time: " + ServerCalculations.skippedBudget + ", for unloaded land: " + ServerCalculations.skippedUnloaded + ")");
     }
 
     private static int saved(CommandContext<CommandSourceStack> c, String name, String value) {
