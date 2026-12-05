@@ -32,9 +32,32 @@ public final class Timings {
         tickBegan = System.nanoTime();
     }
 
+    // Does the audio keep up? The audio device's clock counts the sound actually mixed; when the
+    // mixing cannot keep up, it falls behind the real clock. Looked at every 5 ticks (a quarter of
+    // a second); the worst quarter of each second is shown. Game thread only.
+    private static long audioWallAt, audioClockAt;
+    private static int audioTicks;
+    private static double audioWorst = 1.0;
+    /** Audio sources playing, counted by the per-tick reverb pass. */
+    public static volatile int voices;
+
+    private static void audioSample(long now) {
+        if (!SoundClock.exact()) return;
+        if (++audioTicks < 5 && audioWallAt != 0L) return;
+        audioTicks = 0;
+        long clock = SoundClock.now();
+        if (audioWallAt != 0L && clock != 0L && now > audioWallAt) {
+            double ratio = (clock - audioClockAt) / (double) (now - audioWallAt);
+            if (ratio > 0) audioWorst = Math.min(audioWorst, ratio);
+        }
+        audioWallAt = now;
+        audioClockAt = clock;
+    }
+
     /** The mod's part of a game tick is over. */
     public static void tickEnds() {
         long now = System.nanoTime();
+        audioSample(now);
         double ms = (now - tickBegan) / 1e6;
         tickTotalMs += ms;
         tickWorstMs = Math.max(tickWorstMs, ms);
@@ -88,6 +111,8 @@ public final class Timings {
         double busy = Math.min(1.0, BACKGROUND_NANOS.getAndSet(0) / 1e9 / seconds / cores);
         double rounds = roundWorstMs;
         roundWorstMs = 0;
+        double audio = audioWorst;
+        audioWorst = 1.0;
         secondBegan = now;
         tickTotalMs = 0;
         tickWorstMs = 0;
@@ -113,6 +138,8 @@ public final class Timings {
                 // since the line above the hotbar cannot wrap.
                 String[] parts = {
                         "Wavefront",
+                        // Below 100%, the audio is not being mixed fast enough: heard as stutter.
+                        SoundClock.exact() ? String.format("audio %.0f%%, %d voices", Math.min(100.0, audio * 100), voices) : voices + " voices",
                         String.format("game %.1f ms/tick (worst %.1f)", gameMs, worst),
                         String.format("%d sounds, %.1f ms each, %d cut short", sounds, soundMs, cutShort),
                         String.format("held %.0f ms", SoundRhythm.holdMillis()),

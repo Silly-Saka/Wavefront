@@ -288,10 +288,12 @@ public abstract class SoundSystemMixin {
             // This requires keeping track of source IDs or iterating through all possible sources
 
             // Brute force approach - check source IDs 1-256 (typical range)
+            int playing = 0;
             for (int sourceId = 1; sourceId <= 256; sourceId++) {
                 if (AL10.alIsSource(sourceId)) {
                     // Check if source is playing
                     int state = AL10.alGetSourcei(sourceId, AL10.AL_SOURCE_STATE);
+                    if (state == AL10.AL_PLAYING) playing++;
                     if (state == AL10.AL_PLAYING || state == AL10.AL_PAUSED) {
                         if (wavefront.mc.Blast.dry(sourceId)) continue; // a blast wave copy: bass only, no reverb
                         if (Config.getInstance().legacyReverb == LegacyReverb.VERSION140)
@@ -305,6 +307,7 @@ public abstract class SoundSystemMixin {
                     }
                 }
             }
+            wavefront.mc.Timings.voices = playing;
         } catch (Exception e) {
             // Ignore errors
         }
