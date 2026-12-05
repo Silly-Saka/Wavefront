@@ -106,6 +106,11 @@ public class RainListenTest implements FabricClientGameTest {
             client.options.renderDistance().set(4);
             // Steps up one block are taken by jumping, as a player walking about would.
             client.options.autoJump().set(true);
+            // Directional Audio (the audio library's headphone mode), if asked for.
+            if ("1".equals(env("WAVEFRONT_LISTEN_HRTF", ""))) {
+                client.options.directionalAudio().set(true);
+                client.getSoundManager().reload();
+            }
             // Automatic Quality would rebuild the settings now and then, undoing the test's changes.
             Config.setAutoLevel(0);
             Config.chosen().autoQuality = false;

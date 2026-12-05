@@ -23,6 +23,9 @@ on:
       wavefront:
         description: '"both" plays the mod with each sound timed from when it was made and the old way (as each round finishes); "new" only the first'
         default: 'both'
+      hrtf:
+        description: '"1" turns on Directional Audio (the headphone mode)'
+        default: ''
       isolate:
         description: '"1" to also switch features off one at a time'
         default: ''
@@ -64,6 +67,7 @@ jobs:
           WAVEFRONT_LISTEN_TERRAIN: ${{ inputs.terrain }}
           WAVEFRONT_LISTEN_ISOLATE: ${{ inputs.isolate }}
           WAVEFRONT_LISTEN_WAVEFRONT: ${{ inputs.wavefront }}
+          WAVEFRONT_LISTEN_HRTF: ${{ inputs.hrtf }}
           WAVEFRONT_LISTEN_WEATHER_ONLY: ${{ inputs.weather_only }}
         run: |
           mkdir -p listen-out

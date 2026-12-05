@@ -11,8 +11,13 @@ import org.lwjgl.openal.AL10;
 public final class SourceSize {
     private SourceSize() {}
 
-    /** A rain sound stands for the rain over the area around it: about this far each way, in blocks. */
-    public static final float RAIN = 2.5f;
+    /**
+     * A rain sound stands for the rain over the area around it: about this far each way, in
+     * blocks. The game picks about seven spots a second from the 21 by 21 blocks around the
+     * listener, and each is heard for about a second, so each stands for some sixty square
+     * blocks: a circle about four and a half blocks across each way.
+     */
+    public static final float RAIN = 4f;
     /** A lightning bolt is tens of blocks long; heard from closer than about this, it is all round. */
     public static final float THUNDER = 24f;
 

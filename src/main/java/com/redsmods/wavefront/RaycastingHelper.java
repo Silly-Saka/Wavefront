@@ -607,6 +607,9 @@ public class RaycastingHelper {
             if (!cfg.blastWave || !cfg.waveBass || cfg.blastStrength <= 0f || !cfg.soundDelay || !SoundClock.supported()) return;
             boolean brief = !(original instanceof TickableSoundInstance) && !original.isLooping() && !originalSound.getSound().shouldStream();
             if (!brief) return;
+            // Music is never a bang: a note block's bass is sudden and deep, but it is an instrument.
+            net.minecraft.sounds.SoundSource kind = original.getSource();
+            if (kind == net.minecraft.sounds.SoundSource.RECORDS || kind == net.minecraft.sounds.SoundSource.MUSIC) return;
             // How much of a bang it is: told by listening to the recording where that could be done, by name otherwise.
             wavefront.acoustics.SoundShape.Measure measure = wavefront.mc.SoundMeasures.of(originalSound.getSound());
             if (measure == null && !lastTry && wavefront.mc.SoundMeasures.pending(originalSound.getSound())) {
