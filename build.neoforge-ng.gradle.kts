@@ -35,6 +35,11 @@ runs {
         // Writes out every class the mod's hooks changed, so the test can check they went in.
         systemProperties.put("mixin.debug.export", "true")
     }
+    // Used by the server test: a dedicated server with the mod in it.
+    create("server") {
+        modSource(sourceSets["main"])
+        workingDirectory.set(project.file("run-server"))
+    }
 }
 
 repositories {

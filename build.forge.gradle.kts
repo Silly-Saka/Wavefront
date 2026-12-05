@@ -52,6 +52,11 @@ minecraft {
             systemProperty("mixin.debug.export", "true")
         }
         register("client")
+        // Used by the server test: a dedicated server with the mod in it.
+        register("server") {
+            workingDir.set(layout.projectDirectory.dir("run-server"))
+            args("--nogui")
+        }
     }
 }
 

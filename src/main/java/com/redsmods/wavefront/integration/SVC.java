@@ -48,6 +48,9 @@ public class SVC implements VoicechatPlugin {
 
     @Override
     public void registerEvents(EventRegistration registration) {
+        // On a dedicated server running Wavefront there is no sound to work on, and its players
+        // may not have Wavefront: nothing is added there.
+        if (!com.redsmods.wavefront.WavefrontMod.CLIENT) return;
         // This is the key event - it gives us direct access to the OpenAL source
         registration.registerEvent(OpenALSoundEvent.class, this::onOpenALSound);
         registration.registerEvent(ClientVoicechatConnectionEvent.class, this::onConnection);

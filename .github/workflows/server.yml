@@ -1,0 +1,85 @@
+name: Server test
+
+# Starts a dedicated server with the mod in it, once for each of a spread of Minecraft versions
+# and mod loaders, and talks to it through its remote console. Checks that the mod starts on a
+# server without touching anything that only exists in the player's game, that the /wavefront
+# command is there and answers, and that its settings are saved to config/wavefront-server.json.
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: 'Only these, for example ["1.20.1-forge", "26.3-fabric"]. Empty means the usual spread.'
+        default: ''
+  push:
+    branches: [main]
+    paths:
+      - 'src/main/java/wavefront/server/**'
+      - 'src/main/java/com/redsmods/wavefront/WavefrontMod.java'
+      - 'src/main/java/com/redsmods/wavefront/WavefrontClientSetup.java'
+      - 'src/main/resources/**'
+      - '.github/workflows/server.yml'
+
+jobs:
+  serve:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        target: ${{ fromJSON(inputs.targets || '["26.3-fabric", "26.3-neoforge", "26.3-forge", "1.21.11-fabric", "1.21.8-forge", "1.21.5-forge", "1.21.1-fabric", "1.21.1-neoforge", "1.21.1-forge", "1.20.4-neoforge", "1.20.2-neoforge", "1.20.1-fabric", "1.20.1-forge"]') }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+            21
+            25
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Start the server and talk to it
+        run: |
+          chmod +x gradlew
+          T="${{ matrix.target }}"
+          ONLY="-Pwavefront.only=$T -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64"
+          case "$T" in
+            *-fabric) DIR="versions/$T/run" ;;
+            *) DIR="versions/$T/run-server" ;;
+          esac
+          mkdir -p "$DIR"
+          echo "eula=true" > "$DIR/eula.txt"
+          printf 'online-mode=false\nview-distance=3\nsimulation-distance=3\nspawn-protection=0\nenable-rcon=true\nrcon.port=25575\nrcon.password=wavefront\nlevel-type=minecraft\\:flat\n' > "$DIR/server.properties"
+          prepare() { ./gradlew ":$T:compileJava" -q $ONLY; }
+          prepare || { echo "First try failed; trying again in a minute"; sleep 60; prepare; } || { echo "Second try failed; last try in three minutes"; sleep 180; prepare; }
+          (timeout 1500 ./gradlew ":$T:runServer" $ONLY --stacktrace > server.log 2>&1; echo "server process ended") &
+          for i in $(seq 1 280); do
+            if grep -q 'Done (' server.log 2>/dev/null; then break; fi
+            if grep -q 'server process ended\|BUILD FAILED' server.log 2>/dev/null; then break; fi
+            sleep 5
+          done
+          echo "==== lines about the mod and errors"
+          grep -n -iE "wavefront|exception|error|crash|Done \(" server.log | grep -v "^\s*[0-9]*:\s*at " | cut -c1-260 | head -60
+          if ! grep -q 'Done (' server.log; then
+            echo "The server did not finish starting"
+            tail -n 80 server.log | cut -c1-300
+            exit 1
+          fi
+          grep -q "Wavefront: server side ready" server.log || { echo "The mod did not report in on the server"; exit 1; }
+          sleep 5
+          python3 dev/server/rcon.py 25575 wavefront "wavefront help" "wavefront soundDots 0.5" "wavefront modMessage off" "wavefront show" "stop" | tee rcon.txt || true
+          sleep 20
+          echo "==== the settings file"
+          cat "$DIR/config/wavefront-server.json" || true
+          grep -q "/wavefront soundDots" rcon.txt || { echo "/wavefront help did not answer"; exit 1; }
+          grep -q '"soundDots": 0.5' "$DIR/config/wavefront-server.json" || { echo "The setting was not saved"; exit 1; }
+          if grep -n "NoClassDefFoundError\|ClassNotFoundException\|RuntimeException: Attempted to load class" server.log | grep -i -B2 -A2 "wavefront\|redsmods"; then
+            echo "The mod touched something that does not exist on a server"
+            exit 1
+          fi
+          echo "The server started with the mod and the command works."

@@ -11,6 +11,8 @@ authors = "Silly-Saka"
 credits = "Built on Sound Physics Perfected by RedLife, with contributions from Souldbminer and Tellinq"
 description = "${description}"
 ${icon_key} = "assets/${id}/icon.png"
+# Players without Wavefront can join a server that runs it.
+displayTest = "IGNORE_ALL_VERSION"
 
 [[mixins]]
 config = "wavefront.neoforge.mixins.json"
@@ -20,11 +22,11 @@ modId = "neoforge"
 ${needed}
 versionRange = "${neoforge_range}"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
 
 [[dependencies.${id}]]
 modId = "minecraft"
 ${needed}
 versionRange = "${mcdep}"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"

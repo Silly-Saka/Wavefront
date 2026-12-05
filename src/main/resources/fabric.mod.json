@@ -19,7 +19,7 @@
 	},
 	"license": "${license}",
 	"icon": "assets/${id}/icon.png",
-	"environment": "client",
+	"environment": "*",
 	"entrypoints": {
 		"voicechat": [
 			"com.redsmods.wavefront.integration.SVC"

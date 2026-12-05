@@ -40,7 +40,8 @@ public final class SoundDots {
     private static final AtomicInteger COUNT = new AtomicInteger();
 
     public static boolean on() {
-        return Draw.AVAILABLE && Config.getInstance().soundDots;
+        // A server running Wavefront can limit them, down to none (see ServerLimits).
+        return Draw.AVAILABLE && Config.getInstance().soundDots && ServerLimits.dots(1f) > 0f;
     }
 
     /**
@@ -60,7 +61,7 @@ public final class SoundDots {
             double strength = 1.0 + 20 * Math.log10(heard) / FAINTEST_DB; // 1 at full loudness, 0 at the faintest
             if (strength <= 0.02) return;
 
-            float amount = Math.max(0f, Config.getInstance().soundDotAmount);
+            float amount = Math.max(0f, ServerLimits.dots(Config.getInstance().soundDotAmount));
             int marks = (int) Math.ceil(MARKS_AT_FULL * amount * strength * Math.sqrt(Math.max(1f, volume)));
             if (update) marks = Math.max(1, marks / 4);
             marks = Math.min(120, marks);

@@ -2,8 +2,8 @@ modLoader = "javafml"
 loaderVersion = "[1,)"
 issueTrackerURL = "${issues}"
 license = "${license}"
-# Wavefront only changes what the player hears. A server never needs it.
-clientSideOnly = true
+# Wavefront changes what the player hears. A server may run it too (the /wavefront command and
+# messages for players), but never needs it, and players without it can still join (displayTest).
 
 [[mods]]
 modId = "${id}"
@@ -20,11 +20,11 @@ modId = "forge"
 mandatory = true
 versionRange = "${forge_range}"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
 
 [[dependencies.${id}]]
 modId = "minecraft"
 mandatory = true
 versionRange = "${mcdep}"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"

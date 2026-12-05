@@ -65,6 +65,10 @@ YetAnotherConfigLib is no longer needed on any of them.
 
 Wavefront keeps Sound Physics Perfected's ray-traced reverb system while adding its own calculations for how sound travels through and around the world.
 
+## On a server
+
+Wavefront is a client mod: it works on any server, including vanilla ones. It can also be put on a server (optional). Players without it can still join, and get a chat message saying where to get it (`modMessage`). The server can limit Sound Dots (`soundDots`, 0 turns them off) and allow the sound-path views (`soundPaths`). Settings are in `config/wavefront-server.json` and can be changed with `/wavefront` from the server console or by operators in game; `/wavefront help` lists the commands.
+
 ## Configuration
 
 Settings are available through Mod Menu on Fabric, and through the mod list on NeoForge and Forge.

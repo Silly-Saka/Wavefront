@@ -42,6 +42,11 @@ neoForge {
             // Writes out every class the mod's hooks changed, so the test can check they went in.
             jvmArgument("-Dmixin.debug.export=true")
         }
+        // Used by the server test: a dedicated server with the mod in it.
+        register("server") {
+            server()
+            gameDirectory = project.file("run-server")
+        }
     }
 }
 

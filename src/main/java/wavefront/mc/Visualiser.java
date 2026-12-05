@@ -39,6 +39,7 @@ public final class Visualiser {
     private static boolean allowedHere() {
         Minecraft client = Minecraft.getInstance();
         if (!Draw.AVAILABLE) return false; // this Minecraft version has nothing to draw with
+        if (ServerLimits.pathsAllowed()) return true; // a server running Wavefront allows them
         return client.hasSingleplayerServer() && client.getSingleplayerServer() != null && !client.getSingleplayerServer().isPublished();
     }
 
