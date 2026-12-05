@@ -304,7 +304,8 @@ public class RainListenTest implements FabricClientGameTest {
         Map<RedPermeatedSoundInstance, double[]> seen = new HashMap<>();
         // Note blocks: when each new note is set to start, against when the game made it.
         for (RedPermeatedSoundInstance s : RaycastingHelper.soundPermInstanceMap.values()) {
-            if (s.getSource() != SoundSource.RECORDS || s.isFixedEcho() || !notesSeen.add(s)) continue;
+            // (Only once its start has been set, which happens a tick or two after it is worked out.)
+            if (s.getSource() != SoundSource.RECORDS || s.isFixedEcho() || s.getStartNanos() == 0L || !notesSeen.add(s)) continue;
             st.noteStarts.add(new long[]{s.getStartNanos(), s.getMadeAtNanos()});
         }
         st.holdSum += wavefront.mc.SoundRhythm.holdMillis();
