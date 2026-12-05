@@ -131,11 +131,15 @@ public class RainListenTest implements FabricClientGameTest {
             context.waitTicks(100);
 
             String only = env("WAVEFRONT_LISTEN_ONLY", "");
-            if (!"wavefront".equals(only)) {
+            if ("turn".equals(env("WAVEFRONT_LISTEN_SET", ""))) {
+                turnSet(context, server);
+                only = "none";
+            }
+            if (!"wavefront".equals(only) && !"none".equals(only)) {
                 setVanilla(context, true);
                 runParts(context, server, "vanilla");
             }
-            if (!"vanilla".equals(only)) {
+            if (!"vanilla".equals(only) && !"none".equals(only)) {
                 setVanilla(context, false);
                 if (!"new".equals(env("WAVEFRONT_LISTEN_WAVEFRONT", "both"))) {
                     // The mod as it was: each round's sounds started together when the round finished.
@@ -191,6 +195,59 @@ public class RainListenTest implements FabricClientGameTest {
             run(context, server, name + "-settle", 1.5, 0f, false, false, false);
             run(context, server, name + "-still-notes", PART_SECONDS, 0f, false, false, false, true);
             set(context, off, true);
+        }
+    }
+
+    /**
+     * Turning on the spot and lightning right beside the player, each with vanilla, with the mod,
+     * and with the mod without source sizes and without keeping each sound's timing.
+     */
+    private void turnSet(ClientGameTestContext context, TestServerContext server) {
+        setVanilla(context, true);
+        turnParts(context, server, "vanilla");
+        setVanilla(context, false);
+        turnParts(context, server, "wavefront");
+        context.runOnClient(client -> wavefront.mc.SourceSize.enabled = false);
+        turnParts(context, server, "nosize");
+        context.runOnClient(client -> wavefront.mc.SourceSize.enabled = true);
+        setRhythm(context, false);
+        turnParts(context, server, "notiming");
+        setRhythm(context, true);
+    }
+
+    private void turnParts(ClientGameTestContext context, TestServerContext server, String who) {
+        spin(context, server, who + "-settle", 2.0, 0, false, false);
+        spin(context, server, who + "-still", PART_SECONDS, 0, false, true);
+        spin(context, server, who + "-turn", PART_SECONDS, 6, false, true);
+        spin(context, server, who + "-thunder-close", PART_SECONDS, 0, true, false);
+    }
+
+    /** Standing on the spot, turning by this many degrees a tick, with a note block and/or lightning 4 blocks away. */
+    private void spin(ClientGameTestContext context, TestServerContext server, String name, double seconds,
+                      float degreesPerTick, boolean lightning, boolean notes) {
+        mark(context, name);
+        long start = deviceNanos(context);
+        double nextStrike = 1.0, nextNote = 0.3;
+        float yaw = 0f;
+        int note = 0;
+        while (deviceNanos(context) - start < seconds * 1e9) {
+            double at = (deviceNanos(context) - start) / 1e9;
+            Vec3 p = context.computeOnClient(client -> client.player.position());
+            if (lightning && at >= nextStrike) {
+                server.runCommand(String.format(Locale.ROOT, "summon minecraft:lightning_bolt %.1f %.1f %.1f", p.x + 4, p.y, p.z));
+                nextStrike += 4.0;
+            }
+            if (notes && at >= nextNote) {
+                float pitch = new float[]{0.5f, 0.6f, 0.7f, 0.5f}[note++ % 4];
+                server.runCommand(String.format(Locale.ROOT, "playsound minecraft:block.note_block.bass record @a %.1f %.1f %.1f 3 %.2f", p.x + 3, p.y + 0.5, p.z, pitch));
+                nextNote += 0.4;
+            }
+            if (degreesPerTick != 0) {
+                yaw += degreesPerTick;
+                context.getInput().lookAt(yaw, 0f);
+            }
+            context.waitTick();
+            context.runOnClient(this::look);
         }
     }
 

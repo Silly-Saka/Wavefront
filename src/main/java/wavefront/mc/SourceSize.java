@@ -24,13 +24,15 @@ public final class SourceSize {
     /** The audio library's name for a source's size (AL_EXT_SOURCE_RADIUS). */
     private static final int AL_SOURCE_RADIUS = 0x1031;
     private static volatile int supported = -1;
+    /** Switched off only by the listening test, to compare. */
+    public static volatile boolean enabled = true;
 
     /** Sets the size of an audio source, in blocks. Does nothing if the audio library cannot. */
     public static void set(int source, float radius) {
         try {
             if (supported < 0) supported = AL10.alIsExtensionPresent("AL_EXT_SOURCE_RADIUS") ? 1 : 0;
             if (supported == 0 || source <= 0) return;
-            AL10.alSourcef(source, AL_SOURCE_RADIUS, Math.max(0f, radius));
+            AL10.alSourcef(source, AL_SOURCE_RADIUS, enabled ? Math.max(0f, radius) : 0f);
             AL10.alGetError(); // a refused size just leaves the sound a point
         } catch (Throwable ignored) {
             supported = 0;
