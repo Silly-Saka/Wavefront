@@ -173,6 +173,7 @@ public class RaycastingHelper {
             redRaysToTarget.clear(); // wow, this was the issue? I feel like a real dumbass now D:
             rayTasks = null;
             isRaytracing.set(false);
+            completedRounds++;
             wavefront.mc.Timings.roundEnds();
             settleWaitingSounds();
 
@@ -1143,6 +1144,13 @@ public class RaycastingHelper {
         if (surfaceToVolRatio > 1.0) return "small_room"; // Cramped space
         if (absorption > 0.3) return "living_room"; // Mixed materials
         return "generic_room";
+    }
+
+    /** Wavefront: how many rounds of rays have finished. The reverb is worked out once after each (see OpenALEffectsHandler.reverbTick). */
+    private static volatile long completedRounds = 0;
+
+    public static long completedRounds() {
+        return completedRounds;
     }
 
     // Reverb getters

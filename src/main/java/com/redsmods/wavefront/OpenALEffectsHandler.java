@@ -66,7 +66,101 @@ public class OpenALEffectsHandler {
         return new float[]{reverbSend, reverbSendHF};
     }
 
+    // ------------------------------------------------------------------ Wavefront: reverb that follows the surroundings
+
+    /** Reverb settings worked out from the last finished round, in the order pushReverb() hands them over. */
+    private float[] reverbTarget = null;
+    /** What the effect channel was last given. */
+    private float[] reverbApplied = null;
+    private float[] reverbSendTarget = null;
+    private long reverbRound = -1, reverbPushedAt = 0L;
+    /** The effect channel is given new settings at most this often. */
+    private static final long REVERB_PUSH_NANOS = 500_000_000L;
+    /** Each time, the settings go this part of the way to the newly worked-out ones. */
+    private static final float REVERB_PUSH_PART = 0.5f;
+
+    /**
+     * Called once a tick, before the sounds are given their reverb.
+     *
+     * The reverb used to be worked out once for every playing sound every tick, from whatever
+     * part of a round of rays had come in so far, and the result was never handed to the effect
+     * channel at all: the channel kept the settings it started with, a medium room with a
+     * fifteen-second decay. Every sound, rain and thunder included, went into that long tail,
+     * outdoors as much as in, and was heard as a hiss after each one. Now the reverb is worked
+     * out once from each finished round, and the channel is moved towards it twice a second.
+     */
+    public void reverbTick() {
+        try {
+            long round = RaycastingHelper.completedRounds();
+            if (round != reverbRound) {
+                reverbRound = round;
+                computeReverb();
+            }
+            pushReverb();
+        } catch (Exception e) {
+            // reverb stays as it was
+        }
+    }
+
+    private void pushReverb() {
+        float[] target = reverbTarget;
+        if (target == null || auxFXSlot == 0 || !EXTEfx.alIsAuxiliaryEffectSlot(auxFXSlot)) return;
+        long now = System.nanoTime();
+        if (reverbApplied != null && now - reverbPushedAt < REVERB_PUSH_NANOS) return;
+        float[] next = new float[target.length];
+        boolean changed = reverbApplied == null;
+        for (int i = 0; i < target.length; i++) {
+            float from = reverbApplied == null ? target[i] : reverbApplied[i];
+            next[i] = from + (target[i] - from) * REVERB_PUSH_PART;
+            if (Math.abs(next[i] - from) > 0.02f * Math.max(0.05f, Math.abs(from))) changed = true;
+        }
+        if (!changed) return;
+        reverbPushedAt = now;
+        reverbApplied = next;
+        alEffectf(reverbEffect, AL_EAXREVERB_DENSITY, next[0]);
+        alEffectf(reverbEffect, AL_EAXREVERB_DIFFUSION, next[1]);
+        alEffectf(reverbEffect, AL_EAXREVERB_GAIN, next[2]);
+        alEffectf(reverbEffect, AL_EAXREVERB_GAINHF, next[3]);
+        alEffectf(reverbEffect, AL_EAXREVERB_GAINLF, next[4]);
+        alEffectf(reverbEffect, AL_EAXREVERB_DECAY_TIME, next[5]);
+        alEffectf(reverbEffect, AL_EAXREVERB_DECAY_HFRATIO, next[6]);
+        alEffectf(reverbEffect, AL_EAXREVERB_DECAY_LFRATIO, next[7]);
+        alEffectf(reverbEffect, AL_EAXREVERB_REFLECTIONS_GAIN, next[8]);
+        alEffectf(reverbEffect, AL_EAXREVERB_REFLECTIONS_DELAY, next[9]);
+        alEffectf(reverbEffect, AL_EAXREVERB_LATE_REVERB_GAIN, next[10]);
+        alEffectf(reverbEffect, AL_EAXREVERB_LATE_REVERB_DELAY, next[11]);
+        alEffectf(reverbEffect, AL_EAXREVERB_AIR_ABSORPTION_GAINHF, next[12]);
+        alEffectf(reverbEffect, AL_EAXREVERB_ROOM_ROLLOFF_FACTOR, next[13]);
+        alEffectf(reverbEffect, AL_EAXREVERB_ECHO_TIME, next[14]);
+        alEffectf(reverbEffect, AL_EAXREVERB_ECHO_DEPTH, next[15]);
+        alEffectf(reverbEffect, AL_EAXREVERB_MODULATION_TIME, next[16]);
+        alEffectf(reverbEffect, AL_EAXREVERB_MODULATION_DEPTH, next[17]);
+        alEffectf(reverbEffect, AL_EAXREVERB_HFREFERENCE, next[18]);
+        alEffectf(reverbEffect, AL_EAXREVERB_LFREFERENCE, next[19]);
+        // Settings changed on an effect only reach the sound once it is loaded into the channel again.
+        EXTEfx.alAuxiliaryEffectSloti(auxFXSlot, EXTEfx.AL_EFFECTSLOT_EFFECT, reverbEffect);
+        AL11.alGetError(); // a refused setting must never interrupt audio
+    }
+
+    /** Gives one playing sound its share of the reverb, as worked out by reverbTick(). */
     public void applyReverbToSource(int sourceId) {
+        try {
+            float[] send = reverbSendTarget;
+            if (send == null || auxFXSlot == 0) return;
+            float[] glided = glideReverbSend(send[0], send[1]);
+            EXTEfx.alFilterf(sendFilter, EXTEfx.AL_LOWPASS_GAIN, glided[0]);
+            EXTEfx.alFilterf(sendFilter, EXTEfx.AL_LOWPASS_GAINHF, glided[1]);
+            AL11.alSource3i(sourceId, EXTEfx.AL_AUXILIARY_SEND_FILTER, auxFXSlot, 0, sendFilter);
+        } catch (Exception e) {
+            // A failed update must never interrupt audio.
+        }
+    }
+
+    /**
+     * Wavefront: works the reverb out from the last finished round of rays. Returns false if
+     * there is nothing to go on yet.
+     */
+    private boolean computeReverb() {
         try {
             // Get enhanced reverb data
             EnhancedReverbData reverbData = RaycastingHelper.getEnhancedReverbData();
@@ -80,14 +174,14 @@ public class OpenALEffectsHandler {
             if (RaycastingHelper.getDistanceFromWallEchoDenom() == 0 ||
                     RaycastingHelper.getReverbDenom() == 0 ||
                     RaycastingHelper.getOutdoorLeakDenom() == 0) {
-                return;
+                return false;
             }
 
             if (!EXTEfx.alIsAuxiliaryEffectSlot(auxFXSlot)) {
                 System.err.println("auxFXSlot " + auxFXSlot + " is not valid in the current context");
                 cleanupEFXResources();
                 initializeReverb();
-                return;
+                return false;
             }
 
             float wallDistance = (float) (RaycastingHelper.getDistanceFromWallEcho() / RaycastingHelper.getDistanceFromWallEchoDenom());
@@ -221,9 +315,8 @@ public class OpenALEffectsHandler {
             // then came and went with it, which was heard as rain stuttering and thunder
             // crackling while walking. A real space's reverb changes gradually as you walk
             // through it, so the level now glides to each new value over about a second.
-            float[] glided = glideReverbSend(overallGain, gainHF * Config.getInstance().sendFilterHfReduction);
-            float sendFilterGain = glided[0];
-            float sendFilterGainHF = glided[1];
+            float sendFilterGain = overallGain;
+            float sendFilterGainHF = gainHF * Config.getInstance().sendFilterHfReduction;
 
             float echoDensity = lerp(1.0f, 0.4f, roomSize / Config.getInstance().densityRoomSizeFactor) * enclosureFactor;
             echoDensity = clamp(echoDensity, 0.1f, 1.0f);
@@ -256,35 +349,16 @@ public class OpenALEffectsHandler {
             effectiveDecayTime *= roomSizeScaling;
             effectiveDecayTime = clamp(effectiveDecayTime, ReverbConstants.MIN_EFFECTIVE_DECAY_TIME, ReverbConstants.MAX_EFFECTIVE_DECAY_TIME);
 
-// Apply all parameters to OpenAL
-            EXTEfx.alFilterf(sendFilter, EXTEfx.AL_LOWPASS_GAIN, sendFilterGain);
-            EXTEfx.alFilterf(sendFilter, EXTEfx.AL_LOWPASS_GAINHF, sendFilterGainHF);
-
-            alEffectf(reverbEffect, AL_EAXREVERB_DENSITY, density);
-            alEffectf(reverbEffect, AL_EAXREVERB_DIFFUSION, diffusion);
-            alEffectf(reverbEffect, AL_EAXREVERB_GAIN, overallGain);
-            alEffectf(reverbEffect, AL_EAXREVERB_GAINHF, gainHF);
-            alEffectf(reverbEffect, AL_EAXREVERB_GAINLF, gainLF);
-            alEffectf(reverbEffect, AL_EAXREVERB_DECAY_TIME, effectiveDecayTime);
-            alEffectf(reverbEffect, AL_EAXREVERB_DECAY_HFRATIO, decayHfRatio);
-            alEffectf(reverbEffect, AL_EAXREVERB_DECAY_LFRATIO, decayLfRatio);
-            alEffectf(reverbEffect, AL_EAXREVERB_REFLECTIONS_GAIN, reflectionsGain);
-            alEffectf(reverbEffect, AL_EAXREVERB_REFLECTIONS_DELAY, reflectionsDelay);
-            alEffectf(reverbEffect, AL_EAXREVERB_LATE_REVERB_GAIN, lateReverbGain);
-            alEffectf(reverbEffect, AL_EAXREVERB_LATE_REVERB_DELAY, lateReverbDelay);
-            alEffectf(reverbEffect, AL_EAXREVERB_AIR_ABSORPTION_GAINHF, airAbsorptionHF);
-            alEffectf(reverbEffect, AL_EAXREVERB_ROOM_ROLLOFF_FACTOR, roomRolloff);
-            alEffectf(reverbEffect, AL_EAXREVERB_ECHO_TIME, echoTime);
-            alEffectf(reverbEffect, AL_EAXREVERB_ECHO_DEPTH, echoDepth);
-            alEffectf(reverbEffect, AL_EAXREVERB_MODULATION_TIME, modulationTime);
-            alEffectf(reverbEffect, AL_EAXREVERB_MODULATION_DEPTH, modulationDepth);
-            alEffectf(reverbEffect, AL_EAXREVERB_HFREFERENCE, hfReference);
-            alEffectf(reverbEffect, AL_EAXREVERB_LFREFERENCE, lfReference);
-
-            AL11.alSource3i(sourceId, EXTEfx.AL_AUXILIARY_SEND_FILTER, auxFXSlot, 0, sendFilter);
+// Wavefront: kept, and handed to the effect channel by pushReverb() (see there).
+            reverbSendTarget = new float[]{sendFilterGain, sendFilterGainHF};
+            reverbTarget = new float[]{density, diffusion, overallGain, gainHF, gainLF, effectiveDecayTime, decayHfRatio,
+                    decayLfRatio, reflectionsGain, reflectionsDelay, lateReverbGain, lateReverbDelay, airAbsorptionHF,
+                    roomRolloff, echoTime, echoDepth, modulationTime, modulationDepth, hfReference, lfReference};
+            return true;
 
         } catch (Exception e) {
             System.err.println("Error applying dynamic reverb: " + e.getMessage());
+            return false;
         }
     }
 

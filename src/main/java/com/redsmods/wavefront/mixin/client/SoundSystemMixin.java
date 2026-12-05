@@ -277,6 +277,10 @@ public abstract class SoundSystemMixin {
         AL10.alGetError();
 
         try {
+            // Wavefront: the reverb is worked out once a tick (not once for every sound), then handed out.
+            if (Config.getInstance().legacyReverb != LegacyReverb.VERSION140 && Config.getInstance().legacyReverb != LegacyReverb.VERSION100) {
+                fxHandler.reverbTick();
+            }
             // Get all generated OpenAL sources and apply reverb
             // This requires keeping track of source IDs or iterating through all possible sources
 
