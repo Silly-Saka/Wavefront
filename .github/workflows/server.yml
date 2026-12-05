@@ -49,7 +49,7 @@ jobs:
           T="${{ matrix.target }}"
           ONLY="-Pwavefront.only=$T -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64"
           case "$T" in
-            *-fabric) DIR="versions/$T/run" ;;
+            *-fabric) DIR="run-server" ;;
             *) DIR="versions/$T/run-server" ;;
           esac
           mkdir -p "$DIR"

@@ -84,7 +84,8 @@ loom {
         vmArg("-Dmixin.debug.export=true")
     }
 
-    runConfigs.remove(runConfigs["server"]) // Removes server run configs
+    // Used by the server test: a dedicated server with the mod in it, in a folder of its own.
+    runConfigs["server"].runDir = "../../run-server"
 }
 
 //loom.runs {
