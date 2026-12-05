@@ -739,7 +739,7 @@ public class RaycastingHelper {
                 if (solved.seconds + wavefront.acoustics.WaveGrid.LATE_MIDDLES[k] - waited < 0.0) copies[k] = 0f;
                 if (copies[k] > 0f) wanted++;
             }
-            if (wanted == 0 || !wavefront.mc.Blast.claim(wanted)) return;
+            if (wanted == 0 || !wavefront.mc.Voices.roomForAll(wanted) || !wavefront.mc.Blast.claim(wanted)) return;
             for (int k = 0; k < copies.length; k++) {
                 if (copies[k] <= 0f) continue;
                 RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(
@@ -782,8 +782,12 @@ public class RaycastingHelper {
             if (!cfg.echoes || !cfg.soundDelay || !SoundClock.supported()) return;
             boolean continuous = original instanceof TickableSoundInstance || original.isLooping() || originalSound.getSound().shouldStream();
             if (continuous && !cfg.echoContinuous) return;
+            // Rain is many sounds from all round, so its echoes come from everywhere at once: they
+            // are the reverb it already gets, not echoes anyone could pick out. Copies of it only
+            // added to the number of sounds playing at once, which Directional Audio pays for.
+            if (originalSound.getSource() == net.minecraft.sounds.SoundSource.WEATHER && wavefront.mc.Voices.enabled) return;
 
-            for (AcousticSolver.EchoResult echo : AcousticSolver.echoes(world, player, playerPos, sourcePos, echoLoudness(playerPos, sourcePos, volume))) {
+            for (AcousticSolver.EchoResult echo : loudestThatFit(AcousticSolver.echoes(world, player, playerPos, sourcePos, echoLoudness(playerPos, sourcePos, volume)))) {
                 RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(
                         originalSound.getSound(), originalSound.getSource(), echo.position,
                         Math.max(0.01f, volume), pitch, original, 1f, 1f);
@@ -845,8 +849,9 @@ public class RaycastingHelper {
             }
 
             if (!canJoin || main.alSource() <= 0) return;
-            for (AcousticSolver.EchoResult echo : now) {
-                if (covered[echo.direction]) continue;
+            List<AcousticSolver.EchoResult> joining = new java.util.ArrayList<>();
+            for (AcousticSolver.EchoResult echo : now) if (!covered[echo.direction]) joining.add(echo);
+            for (AcousticSolver.EchoResult echo : loudestThatFit(joining)) {
                 RedPermeatedSoundInstance copy = main.newEchoCopy(echo.position, Math.max(0.01f, volume));
                 copy.setEchoDirection(echo.direction);
                 copy.setEchoBounce(echo.bounce);
@@ -862,6 +867,19 @@ public class RaycastingHelper {
         } catch (Exception e) {
             System.err.println("Error updating echoes: " + e.getMessage());
         }
+    }
+
+    /**
+     * Wavefront: of the echoes found, as many as there is room to play (see wavefront.mc.Voices),
+     * loudest first.
+     */
+    private static List<AcousticSolver.EchoResult> loudestThatFit(List<AcousticSolver.EchoResult> echoes) {
+        int room = wavefront.mc.Voices.room(echoes.size());
+        if (room >= echoes.size()) return echoes;
+        if (room == 0) return List.of();
+        List<AcousticSolver.EchoResult> loudest = new java.util.ArrayList<>(echoes);
+        loudest.sort((a, b) -> Float.compare(b.gain, a.gain));
+        return loudest.subList(0, room);
     }
 
     /** How loud the sound itself is at the listener under Minecraft's distance fall-off, before any walls. */

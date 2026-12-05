@@ -21,7 +21,7 @@ on:
         description: '"flat" ground, or "terraces" (low grassy steps with trees, like a hillside meadow)'
         default: 'terraces'
       wavefront:
-        description: '"both" plays the mod with each sound timed from when it was made and the old way (as each round finishes); "new" only the first'
+        description: '"both" plays the mod with each sound timed from when it was made and the old way (as each round finishes); "new" only the first; "limit" with and without the limit on sounds playing at once'
         default: 'both'
       hrtf:
         description: '"1" turns on Directional Audio (the headphone mode)'

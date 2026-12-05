@@ -62,6 +62,7 @@ public abstract class ShadowInstanceToChannelMixin {
                         int source = ((SourceAccessor) ((SourceManagerAccessor) value).getChannel()).getSource();
                         wavefront.mc.SourceSize.set(source, key instanceof com.redsmods.wavefront.wrappers.RedPermeatedSoundInstance sized ? sized.getSpread() : 0f);
                         com.redsmods.wavefront.RaycastingHelper.fxHandler.sourceHandedOut(source, key instanceof com.redsmods.wavefront.wrappers.RedPermeatedSoundInstance);
+                        wavefront.mc.Voices.handedOut(source, key);
                     } catch (Throwable ignored) {
                         // the sound is a point, as the game would have it
                     }

@@ -51,7 +51,8 @@ public final class SourceSize {
         }
     }
 
-    private static boolean headphoneMode() {
+    /** Whether Directional Audio is on. Asked of the audio library, on the thread that plays sounds. */
+    public static boolean headphoneMode() {
         try {
             long context = org.lwjgl.openal.ALC10.alcGetCurrentContext();
             if (context == 0L) return false;

@@ -49,6 +49,7 @@ public final class Timings {
         if (audioWallAt != 0L && clock != 0L && now > audioWallAt) {
             double ratio = (clock - audioClockAt) / (double) (now - audioWallAt);
             if (ratio > 0) audioWorst = Math.min(audioWorst, ratio);
+            Voices.audioKeptUp(ratio);
         }
         audioWallAt = now;
         audioClockAt = clock;
@@ -139,7 +140,9 @@ public final class Timings {
                 String[] parts = {
                         "Wavefront",
                         // Below 100%, the audio is not being mixed fast enough: heard as stutter.
-                        SoundClock.exact() ? String.format("audio %.0f%%, %d voices", Math.min(100.0, audio * 100), voices) : voices + " voices",
+                        (SoundClock.exact() ? String.format("audio %.0f%%, ", Math.min(100.0, audio * 100)) : "")
+                                + String.format("%d voices (%d echoes)", voices, Voices.echoes + Voices.blasts)
+                                + (Voices.resting() ? " resting" : ""),
                         String.format("game %.1f ms/tick (worst %.1f)", gameMs, worst),
                         String.format("%d sounds, %.1f ms each, %d cut short", sounds, soundMs, cutShort),
                         String.format("held %.0f ms", SoundRhythm.holdMillis()),
