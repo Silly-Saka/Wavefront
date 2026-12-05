@@ -63,6 +63,11 @@ public abstract class ShadowInstanceToChannelMixin {
                         wavefront.mc.SourceSize.set(source, key instanceof com.redsmods.wavefront.wrappers.RedPermeatedSoundInstance sized ? sized.getSpread() : 0f);
                         com.redsmods.wavefront.RaycastingHelper.fxHandler.sourceHandedOut(source, key instanceof com.redsmods.wavefront.wrappers.RedPermeatedSoundInstance);
                         wavefront.mc.Voices.handedOut(source, key);
+                        if (key instanceof com.redsmods.wavefront.wrappers.RedPermeatedSoundInstance flat) {
+                            wavefront.mc.FlatRain.handedOut(source, flat.getSound(), flat.getFlatPlace());
+                        } else {
+                            wavefront.mc.FlatRain.handedOut(source, null, -1);
+                        }
                     } catch (Throwable ignored) {
                         // the sound is a point, as the game would have it
                     }

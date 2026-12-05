@@ -49,7 +49,7 @@ public class RainListenTest implements FabricClientGameTest {
     private static final double PART_SECONDS = Double.parseDouble(env("WAVEFRONT_LISTEN_SECONDS", "10"));
 
     private int strikes = 0;
-    private long lastTaken = -1, lastPassed = -1, lastSkipped = -1;
+    private long lastTaken = -1, lastPassed = -1, lastSkipped = -1, lastFlat = -1;
     private final java.util.Set<RedPermeatedSoundInstance> notesSeen = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     /** When each game tick happened, on the sound clock: changes to playing sounds are made once a tick. */
     private PrintWriter tickTimes;
@@ -69,7 +69,7 @@ public class RainListenTest implements FabricClientGameTest {
         long taken, modWeather, modOther, plainWeather, plainOther, passed, skipped;
         double modOtherVolume, plainOtherVolume;
         /** Sounds playing at once, summed over ticks, and the most; echo and blast copies among them. */
-        long voiceSum, voiceMost, echoVoiceSum, extrasLeftOut;
+        long voiceSum, voiceMost, echoVoiceSum, extrasLeftOut, flatRain;
         /** What was playing at the tick with the most sounds playing at once. */
         Map<String, Integer> busiest = Map.of();
         final List<long[]> noteStarts = new ArrayList<>();
@@ -447,6 +447,9 @@ public class RainListenTest implements FabricClientGameTest {
         }
         st.echoVoiceSum += wavefront.mc.Voices.echoes + wavefront.mc.Voices.blasts;
         st.extrasLeftOut += wavefront.mc.Voices.leftOut.getAndSet(0);
+        long flat = wavefront.mc.FlatRain.PLAYED.get();
+        if (lastFlat >= 0) st.flatRain += flat - lastFlat;
+        lastFlat = flat;
         for (RedPermeatedSoundInstance s : RaycastingHelper.soundPermInstanceMap.values()) {
             if (s.getSource() != SoundSource.WEATHER || s.isFixedEcho()) continue;
             if (!client.getSoundManager().isActive(s)) continue;
@@ -587,15 +590,15 @@ public class RainListenTest implements FabricClientGameTest {
 
     private void writeCounts(Path file) {
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
-            w.println("part\taudio_keeps_up\tvoices_mean\tvoices_most\techo_voices_mean\textras_left_out_per_s\tchanges_passed_per_s\tleft_out_per_s\ttaken_in_per_s\tmod_weather_per_s\tmod_other_per_s\tmod_other_mean_volume\tvanilla_weather_per_s\tvanilla_other_per_s\tvanilla_other_mean_volume");
+            w.println("part\taudio_keeps_up\tvoices_mean\tvoices_most\techo_voices_mean\textras_left_out_per_s\tflat_rain_per_s\tchanges_passed_per_s\tleft_out_per_s\ttaken_in_per_s\tmod_weather_per_s\tmod_other_per_s\tmod_other_mean_volume\tvanilla_weather_per_s\tvanilla_other_per_s\tvanilla_other_mean_volume");
             for (Map.Entry<String, Stats> e : stats.entrySet()) {
                 Stats s = e.getValue();
                 double secs = Math.max(1e-6, (s.lastNanos - s.firstNanos) / 1e9);
                 // The audio library's clock against the real one: below 1, it is not mixing fast
                 // enough to keep up (a player hears that as stutter).
                 double keepsUp = (s.lastNanos - s.firstNanos) / (double) Math.max(1L, s.lastWall - s.firstWall);
-                w.printf(Locale.ROOT, "%s\t%.3f\t%.1f\t%d\t%.1f\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.2f%n", e.getKey(), keepsUp,
-                        s.voiceSum / (double) Math.max(1, s.ticks), s.voiceMost, s.echoVoiceSum / (double) Math.max(1, s.ticks), s.extrasLeftOut / secs, s.passed / secs, s.skipped / secs, s.taken / secs, s.modWeather / secs, s.modOther / secs,
+                w.printf(Locale.ROOT, "%s\t%.3f\t%.1f\t%d\t%.1f\t%.1f\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.2f%n", e.getKey(), keepsUp,
+                        s.voiceSum / (double) Math.max(1, s.ticks), s.voiceMost, s.echoVoiceSum / (double) Math.max(1, s.ticks), s.extrasLeftOut / secs, s.flatRain / secs, s.passed / secs, s.skipped / secs, s.taken / secs, s.modWeather / secs, s.modOther / secs,
                         s.modOtherVolume / Math.max(1, s.modOther), s.plainWeather / secs, s.plainOther / secs, s.plainOtherVolume / Math.max(1, s.plainOther));
             }
         } catch (IOException ignored) {

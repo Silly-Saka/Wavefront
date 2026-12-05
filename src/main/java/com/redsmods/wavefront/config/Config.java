@@ -306,6 +306,11 @@ public class Config {
     @SerialEntry public boolean sourceFacing = true;
 
     @AutoGen(category = "physics", group = "distance")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.flatRain.description")
+    @SerialEntry public boolean flatRain = true;
+
+    @AutoGen(category = "physics", group = "distance")
     @FloatSlider(min = 0, max = 3, step = 0.1f)
     @FormatTranslation("wavefront.config.unit.multiplier")
     @CustomDescription("yacl3.config.wavefront:config.dopplerStrength.description")

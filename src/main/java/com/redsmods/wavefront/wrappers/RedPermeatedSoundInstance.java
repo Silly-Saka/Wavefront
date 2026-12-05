@@ -51,6 +51,8 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
     private boolean heardShifted = false;
     /** Wavefront: a bass-only copy made for the blast wave. Nothing of it is heard directly, and it gets no reverb. */
     @Getter @lombok.Setter private boolean blastCopy = false;
+    /** Wavefront: for rain with Directional Audio on, which ready-made left-right copy it plays (see FlatRain); -1 for none. */
+    @Getter @lombok.Setter private int flatPlace = -1;
     /** Wavefront: for an echo copy, which of the six block directions its surface lies in. */
     @Getter @lombok.Setter private int echoDirection = -1;
     /** Wavefront: the echo copies of this sound, kept so they can follow it and stop with it. */

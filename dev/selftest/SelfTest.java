@@ -414,6 +414,15 @@ public class SelfTest {
         check("from the side, about half that", -20 * Math.log10(voiceSide[0]) > 1.5 && -20 * Math.log10(voiceSide[0]) < 2.5, String.format("(%.1f dB)", -20 * Math.log10(voiceSide[0])));
         check("its bass wraps round the head", voiceBack[1] >= 1.0, String.format("(bass relative to the middle: %.2f)", voiceBack[1]));
 
+        // ---------------- plain left-right panning, for rain with Directional Audio on
+        double[] middle = Panning.gains(Panning.step(0.0)), hardRight = Panning.gains(Panning.step(1.0));
+        near("in the middle both ears get the same", middle[0], middle[1], 1e-9);
+        near("panning keeps the power the same", middle[0] * middle[0] + middle[1] * middle[1], 1.0, 1e-9);
+        check("full right is the right ear alone", hardRight[0] < 1e-9 && Math.abs(hardRight[1] - 1.0) < 1e-9, "");
+        near("facing south, a sound to the west is to the right", Panning.sideOf(-5, 0, 0), 1.0, 1e-9);
+        near("facing west, a sound to the north is to the right", Panning.sideOf(0, -5, 90), 1.0, 1e-9);
+        near("a sound straight ahead is in the middle", Panning.sideOf(0, 5, 0), 0.0, 1e-9);
+
         // ---------------- distinct echoes
         Echo.Reflection cliff = Echo.reflect(new double[]{0, 1, 0}, new double[]{2, 1, 0}, 0, 20.0);
         near("echo off a wall 20 away: path length", cliff.pathLength, 38.0, 1e-9);

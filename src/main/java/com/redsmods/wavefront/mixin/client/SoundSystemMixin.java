@@ -374,6 +374,7 @@ public abstract class SoundSystemMixin {
         wavefront.mc.SourceSize.reset();
         wavefront.mc.SoundRhythm.reset();
         wavefront.mc.Voices.reset();
+        wavefront.mc.FlatRain.reset();
         wavefront.mc.SoundMeasures.reset();
         wavefront.mc.Doppler.reset();
         wavefront.mc.ListenerState.reset();

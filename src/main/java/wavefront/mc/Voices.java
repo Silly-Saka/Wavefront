@@ -157,6 +157,11 @@ public final class Voices {
         return enabled && System.nanoTime() < restUntil;
     }
 
+    /** Whether Directional Audio is on, as last seen on the thread that plays sounds. */
+    public static boolean headphones() {
+        return headphones == 1;
+    }
+
     public static int most() {
         return headphones == 1 ? MOST_HEADPHONES : MOST;
     }

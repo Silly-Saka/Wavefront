@@ -644,9 +644,23 @@ public class RaycastingHelper {
         if (originalSound instanceof RedTickableInstance) return; // classic-mode sound left over from a settings change
 
         SoundInstance original = ((RedSoundInstance) originalSound).getOriginal();
+        // With Directional Audio on, rain is played from a ready-made left-right copy that skips
+        // the per-ear shaping (see FlatRain). Such a copy gets no fall-off with distance from the
+        // audio library, so it is given it here, as the game's own would have.
+        int flatPlace = -1;
+        boolean rain = originalSound.getSource() == net.minecraft.sounds.SoundSource.WEATHER && !wavefront.acoustics.Earshot.heardEverywhere(volume);
+        if (rain && originalSound.getSound() != null) {
+            flatPlace = wavefront.mc.FlatRain.placeFor(originalSound.getSound(),
+                    solved.position.x - playerPos.x, solved.position.z - playerPos.z, player.getYRot());
+            if (flatPlace >= 0 && Config.getInstance().experimentalReverb) {
+                float reach = Math.max(volume, 1f) * originalSound.getSound().getAttenuationDistance();
+                volume *= Math.max(0f, 1f - (float) solved.position.distanceTo(playerPos) / Math.max(1f, reach));
+            }
+        }
         RedPermeatedSoundInstance newSound = new RedPermeatedSoundInstance(
                 originalSound.getSound(), originalSound.getSource(), solved.position,
                 Math.max(0.01f, volume), pitch, original, 1f, 1f);
+        newSound.setFlatPlace(flatPlace);
         newSound.setBandGains(bandGain, bandLF, bandHF, true);
         newSound.setBassSend(bassSend, true);
         newSound.setSubtitleLook(wavefront.mc.Subtitles.heard(echoVolume, solved), wavefront.mc.Subtitles.muffled(solved));

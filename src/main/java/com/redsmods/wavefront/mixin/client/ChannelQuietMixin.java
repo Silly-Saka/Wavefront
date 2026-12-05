@@ -18,6 +18,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(Channel.class)
 public abstract class ChannelQuietMixin {
+    @org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private int source;
+
+    /** Wavefront: rain with Directional Audio on is given a ready-made left-right copy instead (see FlatRain). */
+    @Inject(method = "attachStaticBuffer", at = @At("HEAD"), cancellable = true)
+    private void wavefront$flatRain(com.mojang.blaze3d.audio.SoundBuffer buffer, CallbackInfo ci) {
+        if (wavefront.mc.FlatRain.attach(source)) ci.cancel();
+    }
+
     @Unique private float wavefront$volume = Float.NaN;
     @Unique private float wavefront$pitch = Float.NaN;
     @Unique private double wavefront$x = Double.NaN, wavefront$y = Double.NaN, wavefront$z = Double.NaN;
