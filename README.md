@@ -54,7 +54,7 @@ YetAnotherConfigLib is no longer needed on any of them.
 - **Wet, frozen and snowy ground** — Snow, carpet and moss on a floor soak up sound; rain-soaked ground reflects more, and so does frozen ground.
 - **Voices face a way** — Mobs, players and voice chat are quieter and duller from behind.
 - **Water surfaces** — Ponds and lakes give echoes, and sound gets into water only from nearly straight above.
-- **Hills past the render distance** — With Distant Horizons installed, far gunshots and explosions behind a distant hill bend over it instead of coming straight through ground the game hasn't loaded.
+- **Hills past the render distance** — On a server running Wavefront, or with Distant Horizons installed, far gunshots and explosions behind a distant hill bend over it instead of coming straight through ground the game hasn't loaded.
 - **Doppler effect** — Moving sounds can change pitch depending on their movement relative to the player.
 - **Echoes** — Large surfaces can reflect sound, including music and looping sounds.
 - **Underwater audio** — Sound travels differently through water and lava, including changes to speed, volume, and direction.
@@ -68,7 +68,7 @@ Wavefront keeps Sound Physics Perfected's ray-traced reverb system while adding 
 
 ## On a server
 
-Wavefront is a client mod: it works on any server, including vanilla ones. It can also be put on a server (optional). Players without it can still join, and get a chat message saying where to get it (`modMessage`), unless the server turns them away (`requireMod`). The server can limit Sound Dots (`soundDots`, 0 turns them off) and allow the sound-path views (`soundPaths`). Settings are in `config/wavefront-server.json` and can be changed with `/wavefront` from the server console or by operators in game; `/wavefront help` lists the commands.
+Wavefront is a client mod: it works on any server, including vanilla ones. It can also be put on a server (optional). Players without it can still join, and get a chat message saying where to get it (`modMessage`), unless the server turns them away (`requireMod`). The server can limit Sound Dots (`soundDots`, 0 turns them off) and allow the sound-path views (`soundPaths`). It also sends players who have Wavefront the height of the ground in the chunks it has loaded past their render distance (`farTerrain`, `farTerrainRange`), so far gunshots and explosions bend over distant hills without Distant Horizons. Settings are in `config/wavefront-server.json` and can be changed with `/wavefront` from the server console or by operators in game; `/wavefront help` lists the commands.
 
 ## Configuration
 

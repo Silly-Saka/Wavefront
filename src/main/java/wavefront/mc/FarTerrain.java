@@ -15,8 +15,9 @@ import java.util.concurrent.Executors;
  *
  * Past the render distance the game has no blocks at all, so a gun fired or a block blown up on
  * the far side of a hill would come straight through it as if over open ground. Where the
- * straight line to such a sound crosses ground that is not loaded, this asks a mod that keeps the
- * distant terrain (Distant Horizons, when it is installed) how high the ground is, and lets the
+ * straight line to such a sound crosses ground that is not loaded, this looks up how high the
+ * ground is, from a server running Wavefront (the chunks it has loaded, {@link ServerTerrain})
+ * or else from a mod that keeps the distant terrain (Distant Horizons), and lets the
  * sound bend over any hills in the way ({@link Ridge}). The part of the line inside loaded chunks
  * is left to the usual block-by-block tracing.
  *
@@ -57,11 +58,6 @@ public final class FarTerrain {
     private static volatile boolean looked;
     private static ExecutorService background;
 
-    /** Whether there is anything to ask about distant terrain (Distant Horizons is installed and working). */
-    public static boolean available() {
-        return source() != null;
-    }
-
     private static Ground source() {
         if (!looked) {
             synchronized (FarTerrain.class) {
@@ -79,8 +75,8 @@ public final class FarTerrain {
      * nothing is known about them).
      */
     public static Ridge.Crossing crossing(Level level, Vec3 listener, Vec3 source) {
-        Ground g = source();
-        if (g == null || level == null) return null;
+        if (level == null) return null;
+        Ground g = source(); // Distant Horizons, or null; a server running Wavefront may send heights too
         double dx = source.x - listener.x, dz = source.z - listener.z;
         double length = Math.sqrt(dx * dx + dz * dz);
         if (length < 2 * END_SKIP + CELL) return null;
@@ -104,7 +100,8 @@ public final class FarTerrain {
             int x = (int) Math.floor(listener.x + dx * t / length);
             int z = (int) Math.floor(listener.z + dz * t / length);
             if (level.getChunkSource().hasChunk(x >> 4, z >> 4)) continue; // loaded: traced block by block
-            double h = height(level, g, x, z, waitUntil);
+            double h = ServerTerrain.heightAt(level, x, z);
+            if (Double.isNaN(h) && g != null) h = height(level, g, x, z, waitUntil);
             if (Double.isNaN(h)) continue;
             along[used] = t;
             heightsHere[used] = h - SLACK;

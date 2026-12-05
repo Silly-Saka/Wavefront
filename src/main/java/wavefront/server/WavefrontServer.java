@@ -3,6 +3,7 @@ package wavefront.server;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -25,6 +26,8 @@ import java.nio.file.Path;
  *       with a link. They can play anyway, with vanilla sound. (Setting {@code modMessage}.)</li>
  *   <li>Limits for players who have it: how many Sound Dots they may see ({@code soundDots}) and
  *       whether the sound-path and bass-field views may be used ({@code soundPaths}).</li>
+ *   <li>The height of the ground the server has loaded past each player's render distance, for
+ *       players who have Wavefront, so far sounds bend over distant hills ({@code farTerrain}).</li>
  *   <li>The {@code /wavefront} command, from the server console or in game for operators, with
  *       {@code /wavefront help} listing what it does.</li>
  * </ul>
@@ -42,6 +45,7 @@ public final class WavefrontServer {
     /** The translation keys the two messages are sent with. A client with Wavefront hides both. */
     public static final String NOTICE_KEY = "wavefront.server.notice";
     public static final String LIMITS_KEY = "wavefront.server.limits";
+    public static final String TERRAIN_KEY = TerrainFeed.KEY;
 
     /** The command a player's Wavefront sends on joining a server that runs it, so the server knows it is there. */
     public static final String HELLO = "wavefront_client";
@@ -83,6 +87,7 @@ public final class WavefrontServer {
     public static void joined(ServerPlayer player) {
         try {
             server = player.level().getServer();
+            startFeeding();
             HAVE_IT.remove(player.getUUID());
             sendLimits(player); // a player with Wavefront answers this with the hello command
             ServerSettings s = settings();
@@ -109,6 +114,26 @@ public final class WavefrontServer {
                 });
             }
         }, WAIT_MILLIS);
+    }
+
+    private static volatile boolean feeding;
+
+    /** Once a second from the first join on: the far terrain for players who have Wavefront. */
+    private static void startFeeding() {
+        if (feeding) return;
+        feeding = true;
+        TIMER.scheduleAtFixedRate(new java.util.TimerTask() {
+            @Override
+            public void run() {
+                MinecraftServer s = server;
+                if (s == null || !s.isRunning()) return;
+                try {
+                    s.execute(() -> TerrainFeed.tick(s, HAVE_IT));
+                } catch (Throwable stopping) {
+                    // the server is shutting down
+                }
+            }
+        }, 1000L, 1000L);
     }
 
     private static Component turnedAway(ServerSettings s) {
@@ -165,6 +190,8 @@ public final class WavefrontServer {
             {"/wavefront modLink <link>", "where the messages point"},
             {"/wavefront soundDots <0 to 3>", "the most Sound Dots a player may have; 0 turns them off"},
             {"/wavefront soundPaths <on|off>", "allow the sound-path and bass-field views (off: they show sounds through walls)"},
+            {"/wavefront farTerrain <on|off>", "send players with Wavefront the height of far ground the server has loaded, so far gunshots and explosions bend over hills past their render distance"},
+            {"/wavefront farTerrainRange <chunks>", "how far out (0 to 128); the server's view distance is the real limit"},
             {"/wavefront reload", "read wavefront-server.json again after editing it"},
     };
 
@@ -201,6 +228,14 @@ public final class WavefrontServer {
             settings().soundPaths = bool(c);
             sendLimitsToAll();
             return saved(c, "soundPaths", settings().soundPaths ? "on" : "off");
+        })));
+        root.then(Commands.literal("farTerrain").then(onOff(c -> {
+            settings().farTerrain = bool(c);
+            return saved(c, "farTerrain", settings().farTerrain ? "on" : "off");
+        })));
+        root.then(Commands.literal("farTerrainRange").then(Commands.argument("chunks", IntegerArgumentType.integer(0, ServerSettings.MOST_TERRAIN_RANGE)).executes(c -> {
+            settings().farTerrainRange = ServerSettings.clampRange(IntegerArgumentType.getInteger(c, "chunks"));
+            return saved(c, "farTerrainRange", String.valueOf(settings().farTerrainRange));
         })));
         dispatcher.register(root);
         // What a player's Wavefront sends on joining, so the server knows it is there. Anyone may
@@ -244,7 +279,8 @@ public final class WavefrontServer {
     private static int show(CommandContext<CommandSourceStack> c) {
         ServerSettings s = settings();
         return reply(c, "modMessage " + (s.modMessage ? "on" : "off") + ", requireMod " + (s.requireMod ? "on" : "off") + ", modLink " + s.modLink
-                + ", soundDots " + s.soundDots + ", soundPaths " + (s.soundPaths ? "on" : "off"));
+                + ", soundDots " + s.soundDots + ", soundPaths " + (s.soundPaths ? "on" : "off")
+                + ", farTerrain " + (s.farTerrain ? "on" : "off") + ", farTerrainRange " + s.farTerrainRange);
     }
 
     private static int saved(CommandContext<CommandSourceStack> c, String name, String value) {

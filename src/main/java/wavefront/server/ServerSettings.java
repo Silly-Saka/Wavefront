@@ -38,9 +38,17 @@ public final class ServerSettings {
      * unless the server allows them, since they show sounds through walls.
      */
     public boolean soundPaths = false;
+    /**
+     * Send players who have Wavefront the height of the ground in the chunks the server has
+     * loaded around them, so far sounds bend over hills past their own render distance.
+     */
+    public boolean farTerrain = true;
+    /** How far out, in chunks. Only chunks the server has loaded are sent, so its view distance is the real limit. */
+    public int farTerrainRange = 32;
 
     /** The most Sound Dot Amount a player can choose in their own settings. */
     public static final float MOST_DOTS = 3.0f;
+    public static final int MOST_TERRAIN_RANGE = 128;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
@@ -56,6 +64,8 @@ public final class ServerSettings {
                     if (o.has("modLink")) s.modLink = o.get("modLink").getAsString();
                     if (o.has("soundDots")) s.soundDots = clampDots(o.get("soundDots").getAsFloat());
                     if (o.has("soundPaths")) s.soundPaths = o.get("soundPaths").getAsBoolean();
+                    if (o.has("farTerrain")) s.farTerrain = o.get("farTerrain").getAsBoolean();
+                    if (o.has("farTerrainRange")) s.farTerrainRange = clampRange(o.get("farTerrainRange").getAsInt());
                 }
             }
             s.save(file); // adds any setting the file did not have yet
@@ -75,12 +85,18 @@ public final class ServerSettings {
             o.addProperty("modLink", modLink);
             o.addProperty("soundDots", soundDots);
             o.addProperty("soundPaths", soundPaths);
+            o.addProperty("farTerrain", farTerrain);
+            o.addProperty("farTerrainRange", farTerrainRange);
             try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
                 GSON.toJson(o, w);
             }
         } catch (Exception e) {
             org.slf4j.LoggerFactory.getLogger("wavefront").warn("Wavefront: could not save {}", file, e);
         }
+    }
+
+    public static int clampRange(int value) {
+        return Math.max(0, Math.min(MOST_TERRAIN_RANGE, value));
     }
 
     public static float clampDots(float value) {

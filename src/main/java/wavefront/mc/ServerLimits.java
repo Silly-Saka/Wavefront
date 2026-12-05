@@ -31,10 +31,15 @@ public final class ServerLimits {
             if (message == null || !(message.getContents() instanceof TranslatableContents t)) return false;
             String key = t.getKey();
             if (WavefrontServer.NOTICE_KEY.equals(key)) return true; // "get Wavefront": this player has it
+            if (WavefrontServer.TERRAIN_KEY.equals(key)) {
+                Object[] args = t.getArgs();
+                if (args.length >= 2) ServerTerrain.accept(text(args[0]), text(args[1]));
+                return true;
+            }
             if (!WavefrontServer.LIMITS_KEY.equals(key)) return false;
             sameConnection();
             for (Object arg : t.getArgs()) {
-                String a = arg instanceof Component c ? c.getString() : String.valueOf(arg);
+                String a = text(arg);
                 if (a.startsWith("dots=")) dots = Math.max(0f, Float.parseFloat(a.substring(5)));
                 else if (a.startsWith("paths=")) paths = Boolean.parseBoolean(a.substring(6));
             }
@@ -44,6 +49,10 @@ public final class ServerLimits {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    private static String text(Object arg) {
+        return arg instanceof Component c ? c.getString() : String.valueOf(arg);
     }
 
     /** Tells the server this player has Wavefront (it may require it), once per connection. */
