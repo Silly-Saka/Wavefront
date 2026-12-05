@@ -149,7 +149,11 @@ public class OpenALEffectsHandler {
             if (send == null || auxFXSlot == 0) return;
             float[] glided = glideReverbSend(send[0], send[1]);
             float[] before = sentReverb.get(sourceId);
-            if (before != null && same(before[0], glided[0]) && same(before[1], glided[1])) return;
+            if (before != null && same(before[0], glided[0]) && same(before[1], glided[1])) {
+                wavefront.mc.AudioUpdates.skipped.incrementAndGet();
+                return;
+            }
+            wavefront.mc.AudioUpdates.passed.incrementAndGet();
             sentReverb.put(sourceId, new float[]{glided[0], glided[1]});
             EXTEfx.alFilterf(sendFilter, EXTEfx.AL_LOWPASS_GAIN, glided[0]);
             EXTEfx.alFilterf(sendFilter, EXTEfx.AL_LOWPASS_GAINHF, glided[1]);
@@ -698,7 +702,11 @@ public class OpenALEffectsHandler {
 
     public void applyBandGainsToSource(int sourceId, float gain, float gainLF, float gainHF) {
         float[] before = sentDirect.get(sourceId);
-        if (before != null && same(before[0], gain) && same(before[1], gainLF) && same(before[2], gainHF)) return;
+        if (before != null && same(before[0], gain) && same(before[1], gainLF) && same(before[2], gainHF)) {
+            wavefront.mc.AudioUpdates.skipped.incrementAndGet();
+            return;
+        }
+        wavefront.mc.AudioUpdates.passed.incrementAndGet();
         sentDirect.put(sourceId, new float[]{gain, gainLF, gainHF});
         try {
             if (!EXTEfx.alIsAuxiliaryEffectSlot(auxFXSlot)) {
@@ -756,7 +764,11 @@ public class OpenALEffectsHandler {
             }
             send *= distanceFallOff(sourceId);
             Float was = sentBass.get(sourceId);
-            if (was != null && same(was, send)) return;
+            if (was != null && same(was, send)) {
+                wavefront.mc.AudioUpdates.skipped.incrementAndGet();
+                return;
+            }
+            wavefront.mc.AudioUpdates.passed.incrementAndGet();
             sentBass.put(sourceId, send);
             EXTEfx.alFilterf(bassSendFilter, EXTEfx.AL_LOWPASS_GAIN, clamp(send / (BASS_LIFT * BASS_SLOT_GAIN), 0.0f, 1.0f));
             EXTEfx.alFilterf(bassSendFilter, EXTEfx.AL_LOWPASS_GAINHF, 0.0f);

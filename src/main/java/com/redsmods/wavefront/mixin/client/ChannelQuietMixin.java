@@ -26,8 +26,10 @@ public abstract class ChannelQuietMixin {
     private void wavefront$sameVolume(float volume, CallbackInfo ci) {
         if (volume == wavefront$volume) {
             ci.cancel();
+            wavefront.mc.AudioUpdates.skipped.incrementAndGet();
             return;
         }
+        wavefront.mc.AudioUpdates.passed.incrementAndGet();
         wavefront$volume = volume;
     }
 
@@ -35,8 +37,10 @@ public abstract class ChannelQuietMixin {
     private void wavefront$samePitch(float pitch, CallbackInfo ci) {
         if (pitch == wavefront$pitch) {
             ci.cancel();
+            wavefront.mc.AudioUpdates.skipped.incrementAndGet();
             return;
         }
+        wavefront.mc.AudioUpdates.passed.incrementAndGet();
         wavefront$pitch = pitch;
     }
 
@@ -44,8 +48,10 @@ public abstract class ChannelQuietMixin {
     private void wavefront$samePosition(Vec3 position, CallbackInfo ci) {
         if (position.x == wavefront$x && position.y == wavefront$y && position.z == wavefront$z) {
             ci.cancel();
+            wavefront.mc.AudioUpdates.skipped.incrementAndGet();
             return;
         }
+        wavefront.mc.AudioUpdates.passed.incrementAndGet();
         wavefront$x = position.x;
         wavefront$y = position.y;
         wavefront$z = position.z;

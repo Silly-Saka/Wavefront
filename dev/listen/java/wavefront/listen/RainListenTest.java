@@ -49,7 +49,7 @@ public class RainListenTest implements FabricClientGameTest {
     private static final double PART_SECONDS = Double.parseDouble(env("WAVEFRONT_LISTEN_SECONDS", "10"));
 
     private int strikes = 0;
-    private long lastTaken = -1;
+    private long lastTaken = -1, lastPassed = -1, lastSkipped = -1;
     private final java.util.Set<RedPermeatedSoundInstance> notesSeen = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     /** When each game tick happened, on the sound clock: changes to playing sounds are made once a tick. */
     private PrintWriter tickTimes;
@@ -66,7 +66,7 @@ public class RainListenTest implements FabricClientGameTest {
         int rounds;
         double holdSum;
         /** Sounds taken in by the mod; played by the mod (weather, other); played as vanilla (weather, other). */
-        long taken, modWeather, modOther, plainWeather, plainOther;
+        long taken, modWeather, modOther, plainWeather, plainOther, passed, skipped;
         double modOtherVolume, plainOtherVolume;
         final List<long[]> noteStarts = new ArrayList<>();
         double lastRound = -1;
@@ -383,6 +383,13 @@ public class RainListenTest implements FabricClientGameTest {
         st.lastNanos = now;
         st.lastWall = wall;
         st.ticks++;
+        long passedNow = wavefront.mc.AudioUpdates.passed.get(), skippedNow = wavefront.mc.AudioUpdates.skipped.get();
+        if (lastPassed >= 0) {
+            st.passed += passedNow - lastPassed;
+            st.skipped += skippedNow - lastSkipped;
+        }
+        lastPassed = passedNow;
+        lastSkipped = skippedNow;
         long taken = wavefront.mc.SoundRhythm.taken.get();
         if (lastTaken >= 0) st.taken += taken - lastTaken;
         lastTaken = taken;
@@ -542,14 +549,14 @@ public class RainListenTest implements FabricClientGameTest {
 
     private void writeCounts(Path file) {
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
-            w.println("part\taudio_keeps_up\ttaken_in_per_s\tmod_weather_per_s\tmod_other_per_s\tmod_other_mean_volume\tvanilla_weather_per_s\tvanilla_other_per_s\tvanilla_other_mean_volume");
+            w.println("part\taudio_keeps_up\tchanges_passed_per_s\tleft_out_per_s\ttaken_in_per_s\tmod_weather_per_s\tmod_other_per_s\tmod_other_mean_volume\tvanilla_weather_per_s\tvanilla_other_per_s\tvanilla_other_mean_volume");
             for (Map.Entry<String, Stats> e : stats.entrySet()) {
                 Stats s = e.getValue();
                 double secs = Math.max(1e-6, (s.lastNanos - s.firstNanos) / 1e9);
                 // The audio library's clock against the real one: below 1, it is not mixing fast
                 // enough to keep up (a player hears that as stutter).
                 double keepsUp = (s.lastNanos - s.firstNanos) / (double) Math.max(1L, s.lastWall - s.firstWall);
-                w.printf(Locale.ROOT, "%s\t%.3f\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.2f%n", e.getKey(), keepsUp, s.taken / secs, s.modWeather / secs, s.modOther / secs,
+                w.printf(Locale.ROOT, "%s\t%.3f\t%.0f\t%.0f\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.2f%n", e.getKey(), keepsUp, s.passed / secs, s.skipped / secs, s.taken / secs, s.modWeather / secs, s.modOther / secs,
                         s.modOtherVolume / Math.max(1, s.modOther), s.plainWeather / secs, s.plainOther / secs, s.plainOtherVolume / Math.max(1, s.plainOther));
             }
         } catch (IOException ignored) {
