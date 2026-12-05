@@ -126,6 +126,8 @@ public abstract class SoundSystemMixin {
                 }
                 soundQueue.offer(soundData);
                 notProcd.add(sound);
+                // Wavefront: when the game made it, so it is played in the same rhythm (see SoundRhythm).
+                wavefront.mc.SoundRhythm.made(sound);
 
 
 
@@ -172,6 +174,7 @@ public abstract class SoundSystemMixin {
 
     @org.spongepowered.asm.mixin.Unique
     private void wavefront$soundTick(Minecraft client, boolean paused) {
+        wavefront.mc.SoundRhythm.newTick();
         // Cast rays from player and detect entities
         double speedOfSound = wavefront.mc.AcousticSolver.speedOfSoundAt(client.level, client.player.getEyePosition());
         wavefront.mc.Doppler.tick(client.player.getEyePosition(), paused, speedOfSound);
@@ -358,6 +361,7 @@ public abstract class SoundSystemMixin {
         fxHandler.initializeReverb();
         wavefront.mc.SoundClock.reset();
         wavefront.mc.SourceSize.reset();
+        wavefront.mc.SoundRhythm.reset();
         wavefront.mc.SoundMeasures.reset();
         wavefront.mc.Doppler.reset();
         wavefront.mc.ListenerState.reset();

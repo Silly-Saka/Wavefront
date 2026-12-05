@@ -207,6 +207,27 @@ def main():
         five = level[: (len(level) // 5) * 5].reshape(-1, 5).mean(axis=1)[:120]
         line = "".join(shades[int(np.clip((v - usual + 15) / 30 * (len(shades) - 1) + 0.5, 0, len(shades) - 1))] for v in five)
         print(f"{name:28s} |{line}|")
+    # Rhythm: in the parts with a note block, the notes are played every 0.4 s exactly. How evenly
+    # do they come out? (Onsets: a jump of 8 dB or more over the quietest of the 100 ms before.)
+    note_rows = [(n, m) for n, m in rows if "notes" in n and "settle" not in n]
+    if note_rows:
+        print()
+        print("note block rhythm (played every 400 ms): spacing of the notes as heard")
+        print(f"{'part':34s} {'notes':>5s} {'median':>7s} {'spread':>7s} {'off>50ms':>9s} {'worst':>6s}")
+        for name, m in note_rows:
+            lv = db(m["rms10"])
+            onsets = []
+            for i in range(10, len(lv)):
+                if lv[i] - lv[i - 10:i].min() > 8 and lv[i] >= lv[max(0, i - 2):i + 3].max() - 0.01:
+                    if not onsets or i - onsets[-1] >= 20:
+                        onsets.append(i)
+            gaps = np.diff(onsets) * 10.0
+            if len(gaps) < 3:
+                print(f"{name:34s} {len(onsets):5d}   too few")
+                continue
+            off = np.abs(gaps - 400.0)
+            print(f"{name:34s} {len(onsets):5d} {np.median(gaps):7.0f} {np.std(gaps):7.0f} {np.mean(off > 50) * 100:8.0f}% {off.max():6.0f}")
+
     # Are the clicks tied to the game's ticks? Playing sounds are changed once a tick, and the
     # audio library takes the changes in at its next update, so clicks caused by those changes
     # come soon after a tick. Without that, they fall anywhere in the 50 ms between ticks.

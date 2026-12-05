@@ -27,6 +27,8 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
     /** Wavefront: seconds the sound takes to reach the listener, and the device-clock time it should start at (0 = unset). */
     @Getter @lombok.Setter private float delaySeconds = 0f;
     @Getter @lombok.Setter private long startNanos = 0L;
+    /** Wavefront: when the game made the sound this stands in for, on the sound clock (0 = not known). See SoundRhythm. */
+    @Getter @lombok.Setter private long madeAtNanos = 0L;
     private boolean movingLastTick = false;
     /** Wavefront: for the subtitle. How loud the sound is to the listener (0 to 1), and whether walls clearly dulled it. */
     @Getter private volatile float subtitleHeard = 1f;
@@ -250,6 +252,7 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
         RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(getSound(), getSource(),
                 position, volume, getPitch(), wrappedSound(), 1f, 1f);
         copy.setFixedEcho(true);
+        copy.setMadeAtNanos(madeAtNanos);
         return copy;
     }
 

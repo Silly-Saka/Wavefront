@@ -177,7 +177,7 @@ public final class SoundClock {
         if (start != null) {
             long wait = start - System.nanoTime();
             // (A wait longer than any delay the mod asks for means the time was not meant for this clock.)
-            if (wait > SOONEST_NANOS && wait <= MAX_DELAY_NANOS + 4 * LEAD_NANOS) {
+            if (wait > SOONEST_NANOS && wait <= MAX_DELAY_NANOS + 4 * LEAD_NANOS + SoundRhythm.MOST_NANOS) {
                 later(source, start);
                 return;
             }
