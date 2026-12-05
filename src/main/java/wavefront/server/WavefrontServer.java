@@ -43,6 +43,15 @@ public final class WavefrontServer {
     public static final String NOTICE_KEY = "wavefront.server.notice";
     public static final String LIMITS_KEY = "wavefront.server.limits";
 
+    /** The command a player's Wavefront sends on joining a server that runs it, so the server knows it is there. */
+    public static final String HELLO = "wavefront_client";
+    /** How long a player has, after joining, for their Wavefront to say so before requireMod turns them away. */
+    private static final long WAIT_MILLIS = 15_000L;
+
+    /** Players whose Wavefront has said hello since they joined. */
+    private static final java.util.Set<java.util.UUID> HAVE_IT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Timer TIMER = new java.util.Timer("Wavefront server checks", true);
+
     private static volatile ServerSettings settings;
     private static volatile Path configDir;
     private static volatile MinecraftServer server;
@@ -74,13 +83,37 @@ public final class WavefrontServer {
     public static void joined(ServerPlayer player) {
         try {
             server = player.level().getServer();
-            sendLimits(player);
+            HAVE_IT.remove(player.getUUID());
+            sendLimits(player); // a player with Wavefront answers this with the hello command
             ServerSettings s = settings();
+            if (s.requireMod) checkLater(player);
             // (A player with Wavefront, the host of a single-player world among them, hides it.)
             if (s.modMessage) player.sendSystemMessage(notice(s));
         } catch (Throwable t) {
             org.slf4j.LoggerFactory.getLogger("wavefront").warn("Wavefront: could not greet {}", player.getName().getString(), t);
         }
+    }
+
+    /** With requireMod on: a while after joining, turns the player away if their Wavefront has not said hello. */
+    private static void checkLater(ServerPlayer player) {
+        MinecraftServer s = server;
+        java.util.UUID id = player.getUUID();
+        TIMER.schedule(new java.util.TimerTask() {
+            @Override
+            public void run() {
+                if (s == null) return;
+                s.execute(() -> {
+                    ServerPlayer now = s.getPlayerList().getPlayer(id);
+                    if (now == null || HAVE_IT.contains(id) || !settings().requireMod) return;
+                    now.connection.disconnect(turnedAway(settings()));
+                });
+            }
+        }, WAIT_MILLIS);
+    }
+
+    private static Component turnedAway(ServerSettings s) {
+        return Component.literal("This server needs Wavefront, a sound physics mod. Get it from:\n" + s.modLink
+                + "\n\nAlready have it? Set Chat to Shown or Commands Only (Options, Chat Settings): Wavefront tells the server it is there with a command.");
     }
 
     /** The limits, as an action-bar message: empty for players without Wavefront, read silently by those with it. */
@@ -128,7 +161,8 @@ public final class WavefrontServer {
             {"/wavefront help", "this list"},
             {"/wavefront show", "the current settings"},
             {"/wavefront modMessage <on|off>", "tell players who join without Wavefront where to get it (they can play anyway)"},
-            {"/wavefront modLink <link>", "where that message points"},
+            {"/wavefront requireMod <on|off>", "turn away players who join without Wavefront, telling them where to get it"},
+            {"/wavefront modLink <link>", "where the messages point"},
             {"/wavefront soundDots <0 to 3>", "the most Sound Dots a player may have; 0 turns them off"},
             {"/wavefront soundPaths <on|off>", "allow the sound-path and bass-field views (off: they show sounds through walls)"},
             {"/wavefront reload", "read wavefront-server.json again after editing it"},
@@ -150,6 +184,10 @@ public final class WavefrontServer {
             settings().modMessage = bool(c);
             return saved(c, "modMessage", settings().modMessage ? "on" : "off");
         })));
+        root.then(Commands.literal("requireMod").then(onOff(c -> {
+            settings().requireMod = bool(c);
+            return saved(c, "requireMod", settings().requireMod ? "on" : "off");
+        })));
         root.then(Commands.literal("modLink").then(Commands.argument("link", StringArgumentType.greedyString()).executes(c -> {
             settings().modLink = StringArgumentType.getString(c, "link");
             return saved(c, "modLink", settings().modLink);
@@ -165,6 +203,13 @@ public final class WavefrontServer {
             return saved(c, "soundPaths", settings().soundPaths ? "on" : "off");
         })));
         dispatcher.register(root);
+        // What a player's Wavefront sends on joining, so the server knows it is there. Anyone may
+        // send it; it only tells the server this player has the mod.
+        dispatcher.register(Commands.literal(HELLO).then(Commands.literal("hello").executes(c -> {
+            ServerPlayer player = c.getSource().getPlayer();
+            if (player != null) HAVE_IT.add(player.getUUID());
+            return 1;
+        })));
     }
 
     /** An "on" or "off" argument. */
@@ -198,7 +243,7 @@ public final class WavefrontServer {
 
     private static int show(CommandContext<CommandSourceStack> c) {
         ServerSettings s = settings();
-        return reply(c, "modMessage " + (s.modMessage ? "on" : "off") + ", modLink " + s.modLink
+        return reply(c, "modMessage " + (s.modMessage ? "on" : "off") + ", requireMod " + (s.requireMod ? "on" : "off") + ", modLink " + s.modLink
                 + ", soundDots " + s.soundDots + ", soundPaths " + (s.soundPaths ? "on" : "off"));
     }
 

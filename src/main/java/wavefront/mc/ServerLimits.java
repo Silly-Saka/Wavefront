@@ -38,11 +38,24 @@ public final class ServerLimits {
                 if (a.startsWith("dots=")) dots = Math.max(0f, Float.parseFloat(a.substring(5)));
                 else if (a.startsWith("paths=")) paths = Boolean.parseBoolean(a.substring(6));
             }
+            if (!heard) sayHello();
             heard = true;
             return true;
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    /** Tells the server this player has Wavefront (it may require it), once per connection. */
+    private static void sayHello() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            try {
+                if (mc.getConnection() != null) mc.getConnection().sendCommand(WavefrontServer.HELLO + " hello");
+            } catch (Throwable ignored) {
+                // the server simply does not hear from this player's Wavefront
+            }
+        });
     }
 
     /** Forgets what an earlier server said, once the player is somewhere else. */

@@ -20,6 +20,11 @@ import java.nio.file.Path;
 public final class ServerSettings {
     /** Tell players who join without Wavefront that the server is made for it, with a link. They can play anyway. */
     public boolean modMessage = true;
+    /**
+     * Turn away players who join without Wavefront, with a message saying where to get it.
+     * Off: they can play anyway (and get the message above, if that is on).
+     */
+    public boolean requireMod = false;
     /** Where that message points. */
     public String modLink = "https://github.com/Silly-Saka/Wavefront";
     /**
@@ -47,6 +52,7 @@ public final class ServerSettings {
                 try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                     JsonObject o = JsonParser.parseReader(r).getAsJsonObject();
                     if (o.has("modMessage")) s.modMessage = o.get("modMessage").getAsBoolean();
+                    if (o.has("requireMod")) s.requireMod = o.get("requireMod").getAsBoolean();
                     if (o.has("modLink")) s.modLink = o.get("modLink").getAsString();
                     if (o.has("soundDots")) s.soundDots = clampDots(o.get("soundDots").getAsFloat());
                     if (o.has("soundPaths")) s.soundPaths = o.get("soundPaths").getAsBoolean();
@@ -65,6 +71,7 @@ public final class ServerSettings {
             Files.createDirectories(file.getParent());
             JsonObject o = new JsonObject();
             o.addProperty("modMessage", modMessage);
+            o.addProperty("requireMod", requireMod);
             o.addProperty("modLink", modLink);
             o.addProperty("soundDots", soundDots);
             o.addProperty("soundPaths", soundPaths);
