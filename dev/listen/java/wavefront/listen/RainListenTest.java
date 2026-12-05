@@ -163,13 +163,14 @@ public class RainListenTest implements FabricClientGameTest {
 
     /** One feature switched off at a time, standing and sprinting, to see which one makes a difference. */
     private void isolate(ClientGameTestContext context, TestServerContext server) {
-        String[][] features = {{"echoes"}, {"reverb"}, {"waveBass", "fullBass"}, {"diffraction"}, {"soundDelay"}, {"doppler"}, {"permeation"}};
+        // Each feature is tried standing still with lightning, which is where the crackling was
+        // reported. (Standing, so the player stays on the test ground.)
+        String[][] features = {{"blastWave"}, {"waveBass", "fullBass"}, {"reverb"}, {"echoes"}, {"diffraction"}, {"wavePhysics"}};
         for (String[] off : features) {
             set(context, off, false);
             String name = "wavefront-no-" + String.join("-", off);
             run(context, server, name + "-settle", 1.5, 0f, false, false, false);
-            run(context, server, name + "-still", PART_SECONDS, 0f, false, false, false);
-            run(context, server, name + "-sprint", PART_SECONDS, 180f, true, true, false);
+            run(context, server, name + "-still-thunder", PART_SECONDS, 0f, false, false, true);
             set(context, off, true);
         }
     }
