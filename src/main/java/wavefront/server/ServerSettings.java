@@ -53,6 +53,13 @@ public final class ServerSettings {
     public boolean serverCalculations = false;
     /** The most milliseconds of each 50 ms tick spent on it. */
     public float serverCalculationsBudget = 10f;
+    /**
+     * Players without Wavefront get the server's worked-out sound, sent as an ordinary sound:
+     * from the direction it really arrives from, as loud as Wavefront would play it, late by the
+     * time it takes to arrive, and with echoes. Off unless the server turns it on. Uses the same
+     * time budget.
+     */
+    public boolean vanillaPlayers = false;
 
     /** The most Sound Dot Amount a player can choose in their own settings. */
     public static final float MOST_DOTS = 3.0f;
@@ -76,6 +83,7 @@ public final class ServerSettings {
                     if (o.has("farTerrain")) s.farTerrain = o.get("farTerrain").getAsBoolean();
                     if (o.has("farTerrainRange")) s.farTerrainRange = clampRange(o.get("farTerrainRange").getAsInt());
                     if (o.has("serverCalculations")) s.serverCalculations = o.get("serverCalculations").getAsBoolean();
+                    if (o.has("vanillaPlayers")) s.vanillaPlayers = o.get("vanillaPlayers").getAsBoolean();
                     if (o.has("serverCalculationsBudget")) s.serverCalculationsBudget = clampBudget(o.get("serverCalculationsBudget").getAsFloat());
                 }
             }
@@ -100,6 +108,7 @@ public final class ServerSettings {
             o.addProperty("farTerrainRange", farTerrainRange);
             o.addProperty("serverCalculations", serverCalculations);
             o.addProperty("serverCalculationsBudget", serverCalculationsBudget);
+            o.addProperty("vanillaPlayers", vanillaPlayers);
             try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
                 GSON.toJson(o, w);
             }

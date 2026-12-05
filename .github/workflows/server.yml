@@ -76,7 +76,7 @@ jobs:
           fi
           grep -q "Wavefront: server side ready" server.log || { echo "The mod did not report in on the server"; exit 1; }
           sleep 5
-          python3 dev/server/rcon.py 25575 wavefront "wavefront help" "wavefront soundDots 0.5" "wavefront modMessage off" "wavefront requireMod on" "wavefront farTerrainRange 16" "wavefront serverCalculations on" "wavefront testSound" "wavefront show" "stop" | tee rcon.txt || true
+          python3 dev/server/rcon.py 25575 wavefront "wavefront help" "wavefront soundDots 0.5" "wavefront modMessage off" "wavefront requireMod on" "wavefront farTerrainRange 16" "wavefront serverCalculations on" "wavefront vanillaPlayers on" "wavefront testSound" "wavefront show" "stop" | tee rcon.txt || true
           sleep 20
           echo "==== the settings file"
           cat "$DIR/config/wavefront-server.json" || true
@@ -85,6 +85,7 @@ jobs:
           grep -q '"requireMod": true' "$DIR/config/wavefront-server.json" || { echo "requireMod was not saved"; exit 1; }
           grep -q '"farTerrainRange": 16' "$DIR/config/wavefront-server.json" || { echo "farTerrainRange was not saved"; exit 1; }
           grep -q '"serverCalculations": true' "$DIR/config/wavefront-server.json" || { echo "serverCalculations was not saved"; exit 1; }
+          grep -q '"vanillaPlayers": true' "$DIR/config/wavefront-server.json" || { echo "vanillaPlayers was not saved"; exit 1; }
           grep -q "worked out a sound" rcon.txt || { echo "The server could not work out a sound"; exit 1; }
           grep -q "sound hook working" rcon.txt || { echo "The server's sound hook did not run"; exit 1; }
           if grep -n "NoClassDefFoundError\|ClassNotFoundException\|RuntimeException: Attempted to load class" server.log | grep -i -B2 -A2 "wavefront\|redsmods"; then

@@ -30,6 +30,8 @@ import java.nio.file.Path;
  *       players who have Wavefront, so far sounds bend over distant hills ({@code farTerrain}).</li>
  *   <li>Working out sounds for players who ask, at the server's quality ({@code serverCalculations},
  *       see ServerCalculations).</li>
+ *   <li>For players without Wavefront, the server's worked-out sound sent as an ordinary one
+ *       ({@code vanillaPlayers}, see VanillaSound).</li>
  *   <li>The {@code /wavefront} command, from the server console or in game for operators, with
  *       {@code /wavefront help} listing what it does.</li>
  * </ul>
@@ -85,6 +87,11 @@ public final class WavefrontServer {
     }
 
     // ------------------------------------------------------------------ joining
+
+    /** Whether this player's Wavefront has said hello since they joined. */
+    static boolean hasIt(java.util.UUID player) {
+        return HAVE_IT.contains(player);
+    }
 
     /** Called when a player has joined. */
     public static void joined(ServerPlayer player) {
@@ -199,6 +206,7 @@ public final class WavefrontServer {
             {"/wavefront farTerrainRange <chunks>", "how far out (0 to 128); the server's view distance is the real limit"},
             {"/wavefront serverCalculations <on|off>", "work out how each sound reaches each player with Wavefront here on the server, at the server's quality (helps slow computers; players can turn it off)"},
             {"/wavefront serverCalculationsBudget <ms>", "the most time a tick may spend on it (0.5 to 40, usually 10); sounds past that are left to the player's own game"},
+            {"/wavefront vanillaPlayers <on|off>", "players without Wavefront get the server's worked-out sound: from the way it really comes, quieter through walls, late with distance, with echoes (no muffling: their game cannot)"},
             {"/wavefront testSound", "work out one sound where you stand (or at spawn) and say how long it took"},
             {"/wavefront reload", "read wavefront-server.json again after editing it"},
     };
@@ -253,6 +261,10 @@ public final class WavefrontServer {
         root.then(Commands.literal("serverCalculationsBudget").then(Commands.argument("ms", FloatArgumentType.floatArg(ServerSettings.LEAST_BUDGET, ServerSettings.MOST_BUDGET)).executes(c -> {
             settings().serverCalculationsBudget = ServerSettings.clampBudget(FloatArgumentType.getFloat(c, "ms"));
             return saved(c, "serverCalculationsBudget", String.valueOf(settings().serverCalculationsBudget));
+        })));
+        root.then(Commands.literal("vanillaPlayers").then(onOff(c -> {
+            settings().vanillaPlayers = bool(c);
+            return saved(c, "vanillaPlayers", settings().vanillaPlayers ? "on" : "off");
         })));
         root.then(Commands.literal("testSound").executes(c -> {
             net.minecraft.server.level.ServerLevel level = c.getSource().getLevel();
@@ -309,7 +321,9 @@ public final class WavefrontServer {
                 + ", soundDots " + s.soundDots + ", soundPaths " + (s.soundPaths ? "on" : "off")
                 + ", farTerrain " + (s.farTerrain ? "on" : "off") + ", farTerrainRange " + s.farTerrainRange
                 + ", serverCalculations " + (s.serverCalculations ? "on" : "off") + ", serverCalculationsBudget " + s.serverCalculationsBudget
+                + ", vanillaPlayers " + (s.vanillaPlayers ? "on" : "off")
                 + " (players using it: " + ServerCalculations.WANTED.size() + "; sounds worked out: " + ServerCalculations.solved
+                + ", for players without Wavefront: " + ServerCalculations.vanillaSolved
                 + ", left to players for time: " + ServerCalculations.skippedBudget + ", for unloaded land: " + ServerCalculations.skippedUnloaded + ")");
     }
 

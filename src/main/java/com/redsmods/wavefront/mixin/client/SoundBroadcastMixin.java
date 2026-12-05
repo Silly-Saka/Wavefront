@@ -17,7 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Wavefront, on the server (the one hook that is not in the player's game, despite the package
  * name every hook shares): sees each sound the server sends to the players near it, so that with
  * serverCalculations on it can work out how the sound reaches each of them
- * (wavefront.server.ServerCalculations). Only looks; the sound goes out as it would anyway.
+ * (wavefront.server.ServerCalculations). With vanillaPlayers on, it sends sounds itself, so that
+ * players without Wavefront can be sent the worked-out sound instead.
  */
 // On Fabric the list of hooks is made at build time; this puts it with those for both sides.
 // (On NeoForge and Forge it is listed by hand, under "mixins".)
@@ -28,11 +29,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SoundBroadcastMixin {
     @Shadow @Final private MinecraftServer server;
 
-    @Inject(method = "broadcast", at = @At("HEAD"), require = 0)
+    @Inject(method = "broadcast", at = @At("HEAD"), cancellable = true, require = 0)
     private void wavefront$sound(Player except, double x, double y, double z, double radius, ResourceKey<Level> dimension,
                                  Packet<?> packet, CallbackInfo ci) {
         try {
-            wavefront.server.ServerCalculations.broadcast(server, except, x, y, z, radius, dimension, packet);
+            if (wavefront.server.ServerCalculations.broadcast(server, except, x, y, z, radius, dimension, packet)) ci.cancel();
         } catch (Throwable ignored) {
             // the sound goes out as usual
         }

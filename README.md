@@ -72,6 +72,8 @@ Wavefront is a client mod: it works on any server, including vanilla ones. It ca
 
 With `serverCalculations` on (off unless the server turns it on), the server also works out how each sound it sends reaches each player with Wavefront, at the server's own quality, and sends them the answer: their game plays the sound straight away and glides to the server's answer a moment later. That helps slow computers, and players can turn it off in their settings (Let the Server Work Out Sounds). `serverCalculationsBudget` caps the time it takes from each tick (10 ms unless changed), and it never makes the server load land. The server's physics settings are its own `config/Wavefront.json5`, if it has one. `/wavefront testSound` works out one sound and says how long it took.
 
+With `vanillaPlayers` on (also off unless turned on), players without Wavefront get the server's worked-out sound in the way Sound Physics Perfected changes a sound: it comes from the direction it really arrives from, is as loud as Wavefront would play it (quieter behind walls), arrives late by the time sound takes to travel, and has up to four echoes. Their game cannot muffle a sound, so it is quieter through a wall but not duller.
+
 ## Configuration
 
 Settings are available through Mod Menu on Fabric, and through the mod list on NeoForge and Forge.
