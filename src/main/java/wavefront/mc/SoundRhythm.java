@@ -52,8 +52,12 @@ public final class SoundRhythm {
         tick++;
     }
 
+    /** How many sounds the mod has taken in to work on, for the listening test. */
+    public static final java.util.concurrent.atomic.AtomicLong taken = new java.util.concurrent.atomic.AtomicLong();
+
     /** Called when the game asks for a sound: notes when, on the sound clock. */
     public static void made(SoundInstance sound) {
+        taken.incrementAndGet();
         if (sound == null || !SoundClock.supported()) return;
         if (clockTick != tick) {
             tickClock = SoundClock.now();

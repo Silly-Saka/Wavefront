@@ -49,6 +49,7 @@ public class RainListenTest implements FabricClientGameTest {
     private static final double PART_SECONDS = Double.parseDouble(env("WAVEFRONT_LISTEN_SECONDS", "10"));
 
     private int strikes = 0;
+    private long lastTaken = -1;
     private final java.util.Set<RedPermeatedSoundInstance> notesSeen = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     /** When each game tick happened, on the sound clock: changes to playing sounds are made once a tick. */
     private PrintWriter tickTimes;
@@ -64,6 +65,9 @@ public class RainListenTest implements FabricClientGameTest {
         double sumAbsDb, roundSum, roundMost;
         int rounds;
         double holdSum;
+        /** Sounds taken in by the mod; played by the mod (weather, other); played as vanilla (weather, other). */
+        long taken, modWeather, modOther, plainWeather, plainOther;
+        double modOtherVolume, plainOtherVolume;
         final List<long[]> noteStarts = new ArrayList<>();
         double lastRound = -1;
         /** When each new rain sound is set to start, on the sound clock. */
@@ -97,6 +101,24 @@ public class RainListenTest implements FabricClientGameTest {
             gainHFField = null;
         }
 
+        context.runOnClient(client -> client.getSoundManager().addListener((sound, set, range) -> {
+            Stats st = stats.computeIfAbsent(part, k -> new Stats());
+            boolean weather = sound.getSource() == SoundSource.WEATHER;
+            if (sound instanceof RedPermeatedSoundInstance r) {
+                if (r.isFixedEcho()) return;
+                if (weather) st.modWeather++;
+                else {
+                    st.modOther++;
+                    st.modOtherVolume += sound.getVolume();
+                }
+            } else {
+                if (weather) st.plainWeather++;
+                else {
+                    st.plainOther++;
+                    st.plainOtherVolume += sound.getVolume();
+                }
+            }
+        }));
         context.runOnClient(client -> {
             // Full volume for the weather; everything else silent unless asked for, so that the
             // recording is rain and thunder alone (footsteps, animals and the like would hide it).
@@ -356,6 +378,9 @@ public class RainListenTest implements FabricClientGameTest {
         if (st.ticks == 0) st.firstNanos = now;
         st.lastNanos = now;
         st.ticks++;
+        long taken = wavefront.mc.SoundRhythm.taken.get();
+        if (lastTaken >= 0) st.taken += taken - lastTaken;
+        lastTaken = taken;
         double round = wavefront.mc.Timings.lastRoundMillis();
         if (round != st.lastRound) {
             st.rounds++;
@@ -510,8 +535,23 @@ public class RainListenTest implements FabricClientGameTest {
         }
     }
 
+    private void writeCounts(Path file) {
+        try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
+            w.println("part\ttaken_in_per_s\tmod_weather_per_s\tmod_other_per_s\tmod_other_mean_volume\tvanilla_weather_per_s\tvanilla_other_per_s\tvanilla_other_mean_volume");
+            for (Map.Entry<String, Stats> e : stats.entrySet()) {
+                Stats s = e.getValue();
+                double secs = Math.max(1e-6, (s.lastNanos - s.firstNanos) / 1e9);
+                w.printf(Locale.ROOT, "%s\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.2f%n", e.getKey(), s.taken / secs, s.modWeather / secs, s.modOther / secs,
+                        s.modOtherVolume / Math.max(1, s.modOther), s.plainWeather / secs, s.plainOther / secs, s.plainOtherVolume / Math.max(1, s.plainOther));
+            }
+        } catch (IOException ignored) {
+            // the recording is still there
+        }
+    }
+
     private void writeStats(Path file) {
         writeLoudness(file.resolveSibling("loudness.tsv"));
+        writeCounts(file.resolveSibling("counts.tsv"));
         writeRhythm(file.resolveSibling("rhythm.tsv"));
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
             w.println("part\tbunching\tmost_in_100ms\tticks_per_s\tround_ms\tround_most_ms\tplaying\tstarted_per_s\tmean_change_db\tover_1db_per_s\tover_3db_per_s\tover_6db_per_s\tturns_over_15deg_per_s\tdulled\theavily_dulled");
