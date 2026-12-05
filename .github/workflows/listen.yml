@@ -80,6 +80,8 @@ jobs:
       - name: Measure the recording
         run: |
           test -s listen-out/game.wav || { echo "No recording was made"; exit 1; }
+          echo "==== where each part starts in the recording (seconds)"
+          cat listen-out/markers.txt
           python3 dev/listen/analyse.py listen-out/game.wav listen-out/markers.txt listen-out/analysis
           echo
           echo "==== what Wavefront did to the rain sounds still playing, part by part"

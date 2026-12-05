@@ -134,6 +134,8 @@ The repository includes self-tests for material values, diffraction, sound propa
 
 GitHub also launches the game once for every version and mod loader after each change, to catch anything that stops the mod from loading. The Fabric JARs for Minecraft 1.20 and 1.21, and the Forge JARs for 1.20 to 1.20.4, are launched the way a player would have them: the real game with the finished JAR in its mods folder.
 
+There is also a listening test (the "Listening test" workflow, code in `dev/listen/`). It starts Minecraft 26.3 with Fabric and the mod, makes it rain, and stands, walks and sprints a test player about on a grassy terraced hillside, with lightning now and then, first with the weather left to vanilla and then with Wavefront. The game's sound is written to a file instead of a sound card, measured part by part (loudness, how much it jumps, dips, clicks), and kept to download and listen to. It is how faults that only show while moving are found without a person at the game. It cannot tell whether something sounds good, only whether it is steady and how it compares with vanilla.
+
 Research notes and acoustic material data are available in `docs/research/`.
 
 If you find a bug or something doesn't sound right, feel free to open an issue.
