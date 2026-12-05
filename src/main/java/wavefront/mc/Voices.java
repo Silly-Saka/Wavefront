@@ -55,7 +55,7 @@ public final class Voices {
         byte kind = GAME;
         if (key instanceof RedPermeatedSoundInstance p) kind = p.isBlastCopy() ? BLAST : p.isFixedEcho() ? ECHO : MAIN;
         KIND[source] = kind;
-        if (keepNames) {
+        if (keepNames || forTimings) {
             try {
                 NAME[source] = Platform.soundName(key) + (kind == ECHO ? " (echo)" : kind == BLAST ? " (blast)" : kind == MAIN ? "" : " (vanilla)");
             } catch (Throwable t) {
@@ -66,6 +66,26 @@ public final class Voices {
 
     /** Set by the listening test: note what is playing, by name. */
     public static volatile boolean keepNames = false;
+    /** Set while Show Timings is on, which names the sounds most of the playing ones are. */
+    public static volatile boolean forTimings = false;
+
+    /** The few sounds most of those playing are, shortest names, such as "rain 40, skeleton.ambient echo 12". */
+    public static String most(int how) {
+        java.util.List<java.util.Map.Entry<String, Integer>> all = new java.util.ArrayList<>(names.entrySet());
+        all.sort((a, b) -> b.getValue() - a.getValue());
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < Math.min(how, all.size()); i++) {
+            String name = all.get(i).getKey().replace(" (vanilla)", "").replace(" (", " ").replace(")", "");
+            int colon = name.indexOf(':');
+            if (colon >= 0) name = name.substring(colon + 1);
+            for (String common : new String[]{"entity.", "block.", "weather.", "ambient."}) {
+                if (name.startsWith(common)) name = name.substring(common.length());
+            }
+            if (out.length() > 0) out.append(", ");
+            out.append(name).append(' ').append(all.get(i).getValue());
+        }
+        return out.toString();
+    }
     private static int countAll, countEchoes, countBlasts, countMains;
     private static final java.util.Map<String, Integer> counting = new java.util.HashMap<>();
     /** What was playing at the last count, by name, with how many of each (listening test only). */
@@ -86,12 +106,12 @@ public final class Voices {
         if (kind == ECHO) countEchoes++;
         else if (kind == BLAST) countBlasts++;
         else if (kind == MAIN) countMains++;
-        if (keepNames && source > 0 && source < NAME.length) counting.merge(NAME[source] == null ? "?" : NAME[source], 1, Integer::sum);
+        if ((keepNames || forTimings) && source > 0 && source < NAME.length) counting.merge(NAME[source] == null ? "?" : NAME[source], 1, Integer::sum);
     }
 
     public static void countEnds() {
         mains = countMains;
-        if (keepNames) names = new java.util.HashMap<>(counting);
+        if (keepNames || forTimings) names = new java.util.HashMap<>(counting);
         counted(countAll, countEchoes, countBlasts);
     }
 

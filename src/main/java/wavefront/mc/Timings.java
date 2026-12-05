@@ -133,6 +133,7 @@ public final class Timings {
             }
             Config.setAutoLevel(level);
 
+            Voices.forTimings = chosen.showTimings;
             if (chosen.showTimings) {
                 String quality = !chosen.autoQuality ? "off" : level == 0 ? "full" : level == 1 ? "lighter" : "lightest";
                 // Most useful first. Whatever does not fit across the screen is left off the end,
@@ -143,6 +144,8 @@ public final class Timings {
                         (SoundClock.exact() ? String.format("audio %.0f%%, ", Math.min(100.0, audio * 100)) : "")
                                 + String.format("%d voices (%d echoes)", voices, Voices.echoes + Voices.blasts)
                                 + (Voices.resting() ? " resting" : ""),
+                        // With many playing, what most of them are.
+                        voices >= 40 ? "most: " + Voices.most(3) : "",
                         String.format("game %.1f ms/tick (worst %.1f)", gameMs, worst),
                         String.format("%d sounds, %.1f ms each, %d cut short", sounds, soundMs, cutShort),
                         String.format("held %.0f ms", SoundRhythm.holdMillis()),
@@ -154,6 +157,7 @@ public final class Timings {
                 int room = client.getWindow().getGuiScaledWidth() - 16;
                 String line = parts[0];
                 for (int i = 1; i < parts.length; i++) {
+                    if (parts[i].isEmpty()) continue;
                     String longer = line + " | " + parts[i];
                     if (client.font.width(longer) > room) break;
                     line = longer;
