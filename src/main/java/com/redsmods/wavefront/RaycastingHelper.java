@@ -128,6 +128,19 @@ public class RaycastingHelper {
         return raycastExecutor;
     }
 
+    /**
+     * Wavefront: new sounds have workers of their own, so they never queue behind the sounds
+     * already playing that a round is looking at again.
+     */
+    private static final int NEW_SOUND_THREADS = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 4));
+    private static volatile ExecutorService newSoundExecutor = createExecutor(NEW_SOUND_THREADS, "Wavefront-NewSounds");
+
+    private static synchronized ExecutorService getNewSoundExecutor() {
+        if (newSoundExecutor.isShutdown())
+            newSoundExecutor = createExecutor(NEW_SOUND_THREADS, "Wavefront-NewSounds");
+        return newSoundExecutor;
+    }
+
     private static synchronized ExecutorService getSoundProcessingExecutor() {
         if (soundProcessingExecutor.isShutdown())
             soundProcessingExecutor = createExecutor(2, "SPP-SoundProcessing");
@@ -227,7 +240,7 @@ public class RaycastingHelper {
             final SoundInstance original = waiting.sound instanceof RedSoundInstance red ? red.getOriginal() : null;
             if (original != null) newSoundsInHand.add(original);
             try {
-                getSoundProcessingExecutor().execute(() -> {
+                getNewSoundExecutor().execute(() -> {
                     long began = System.nanoTime();
                     CUT_SHORT.set(false);
                     OWN_DEADLINE.set(began + allowed);
@@ -238,6 +251,7 @@ public class RaycastingHelper {
                     } finally {
                         OWN_DEADLINE.remove();
                         wavefront.mc.Timings.sound(System.nanoTime() - began, CUT_SHORT.get());
+                        askToPlay();
                     }
                 });
             } catch (java.util.concurrent.RejectedExecutionException e) {
@@ -249,11 +263,41 @@ public class RaycastingHelper {
     public static void playQueuedObjects() {
         ticksSinceWorld++;
         decideWaitingBlasts();
+        playReadySounds();
+    }
 
-        // Wavefront: a round's sounds start together, once every one of them has been worked out.
-        // Sounds made on the same tick then share one timing reference, which is what makes two
-        // identical sources interfere correctly.
-        if (soundTasks != null || soundsReady.isEmpty())
+    private static final java.util.concurrent.atomic.AtomicBoolean playAsked = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * Wavefront: called by a worker that has just got a new sound ready. The game thread starts
+     * it at its next frame, rather than at the next tick up to 50 ms later.
+     */
+    private static void askToPlay() {
+        if (!playAsked.compareAndSet(false, true)) return;
+        try {
+            Minecraft.getInstance().execute(() -> {
+                playAsked.set(false);
+                try {
+                    playReadySounds();
+                } catch (Throwable ignored) {
+                    // the next tick tries again
+                }
+            });
+        } catch (Throwable t) {
+            playAsked.set(false);
+        }
+    }
+
+    /**
+     * Starts every sound that has been worked out. Game thread only.
+     *
+     * (Ready sounds used to wait until a whole round of background work was over. Each sound is
+     * timed from when the game made it now, so that is no longer needed, and it made every new
+     * sound wait for the slowest sound already playing being looked at again: with rain and mobs,
+     * or rain and moving, all sound came late, as if the game were lagging.)
+     */
+    private static void playReadySounds() {
+        if (soundsReady.isEmpty())
             return;
 
         Minecraft client = Minecraft.getInstance();
@@ -1548,6 +1592,7 @@ public class RaycastingHelper {
         try {
             raycastExecutor.shutdown();
             soundProcessingExecutor.shutdown();
+            newSoundExecutor.shutdown();
 
             if (!raycastExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
                 raycastExecutor.shutdownNow();
@@ -1556,9 +1601,14 @@ public class RaycastingHelper {
             if (!soundProcessingExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
                 soundProcessingExecutor.shutdownNow();
             }
+
+            if (!newSoundExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                newSoundExecutor.shutdownNow();
+            }
         } catch (InterruptedException e) {
             raycastExecutor.shutdownNow();
             soundProcessingExecutor.shutdownNow();
+            newSoundExecutor.shutdownNow();
             Thread.currentThread().interrupt();
         }
     }

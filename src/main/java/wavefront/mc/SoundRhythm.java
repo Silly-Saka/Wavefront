@@ -30,7 +30,7 @@ public final class SoundRhythm {
     public static volatile boolean enabled = true;
 
     /** The hold never goes over this: past it, sounds would lag noticeably behind what is seen. */
-    public static final long MOST_NANOS = 300_000_000L;
+    public static final long MOST_NANOS = 150_000_000L;
     /** The hold covers this share of recent waits; the rest start as soon as they can. */
     private static final double SHARE = 0.9;
     /** How far back the waits are looked at. */

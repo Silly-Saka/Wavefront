@@ -109,9 +109,26 @@ public final class Timings {
 
             if (chosen.showTimings) {
                 String quality = !chosen.autoQuality ? "off" : level == 0 ? "full" : level == 1 ? "lighter" : "lightest";
-                Platform.tell(Component.literal(String.format(
-                        "Wavefront | game thread %.1f ms a tick (worst %.1f) | %d sounds, %.1f ms each, %d cut short | rounds up to %.0f ms, sounds held %.0f ms | bass run %.0f ms | background %.0f%% of CPU | %d fps | automatic quality: %s",
-                        gameMs, worst, sounds, soundMs, cutShort, rounds, SoundRhythm.holdMillis(), BassLayer.lastMillis, busy * 100, fps, quality)), true);
+                // Most useful first. Whatever does not fit across the screen is left off the end,
+                // since the line above the hotbar cannot wrap.
+                String[] parts = {
+                        "Wavefront",
+                        String.format("game %.1f ms/tick (worst %.1f)", gameMs, worst),
+                        String.format("%d sounds, %.1f ms each, %d cut short", sounds, soundMs, cutShort),
+                        String.format("held %.0f ms", SoundRhythm.holdMillis()),
+                        String.format("rounds %.0f ms", rounds),
+                        String.format("bass %.0f ms", BassLayer.lastMillis),
+                        String.format("CPU %.0f%%", busy * 100),
+                        fps + " fps",
+                        "auto quality " + quality};
+                int room = client.getWindow().getGuiScaledWidth() - 16;
+                String line = parts[0];
+                for (int i = 1; i < parts.length; i++) {
+                    String longer = line + " | " + parts[i];
+                    if (client.font.width(longer) > room) break;
+                    line = longer;
+                }
+                Platform.tell(Component.literal(line), true);
             }
         } catch (Throwable ignored) {
             // measuring must never get in the way of the thing being measured
