@@ -159,6 +159,7 @@ public class RaycastingHelper {
             if (client == null || client.getSoundManager() == null) {
                 return;
             }
+            workOutNewSounds(client, world, player, playerEyePos);
 
 
             // Generate ray directions
@@ -195,11 +196,54 @@ public class RaycastingHelper {
      */
     private static void settleWaitingSounds() {
         if (notProcd.isEmpty()) return;
-        java.util.Set<SoundInstance> queued = new java.util.HashSet<>();
+        java.util.Set<SoundInstance> queued = new java.util.HashSet<>(newSoundsInHand);
         for (SoundData waiting : soundQueue) {
             if (waiting.sound instanceof RedSoundInstance red) queued.add(red.getOriginal());
         }
         notProcd.removeIf(sound -> !queued.contains(sound));
+    }
+
+    /** Wavefront: new sounds handed to a worker straight away and not yet played (originals). */
+    private static final java.util.Set<SoundInstance> newSoundsInHand = ConcurrentHashMap.newKeySet();
+    /** Wavefront: the time a worker has for the sound it is on, when it is not part of a round. */
+    private static final ThreadLocal<Long> OWN_DEADLINE = new ThreadLocal<>();
+
+    /**
+     * Wavefront: new sounds are worked out straight away, each on its own, instead of waiting for
+     * the next round. A round also casts the rays for the reverb, which takes far longer than
+     * working out a sound, so a new sound waited up to two rounds; and how long a round takes goes
+     * up and down as the player moves, turns or the game gets busy. Sounds held back to keep their
+     * rhythm then had to be held back by a changing amount, heard as stutter each time it changed
+     * (on starting to move, turning, a first lightning strike). Now a new sound waits about one
+     * tick, every time. Rounds still look again at the sounds already playing.
+     */
+    private static void workOutNewSounds(Minecraft client, Level world, Player player, Vec3 eye) {
+        Config cfg = Config.getInstance();
+        if (!cfg.wavePhysics || !cfg.usesPermeationPath() || soundQueue.isEmpty()) return;
+        long allowed = Math.max(1, cfg.searchTimeMs) * 1_000_000L;
+        SoundData waiting;
+        while ((waiting = soundQueue.poll()) != null) {
+            final AveragedSoundData data = calculateWeightedAverages(waiting, new ArrayList<>());
+            final SoundInstance original = waiting.sound instanceof RedSoundInstance red ? red.getOriginal() : null;
+            if (original != null) newSoundsInHand.add(original);
+            try {
+                getSoundProcessingExecutor().execute(() -> {
+                    long began = System.nanoTime();
+                    CUT_SHORT.set(false);
+                    OWN_DEADLINE.set(began + allowed);
+                    try {
+                        playMuffled(client, data, eye, 1f, 1f, world, player);
+                    } catch (Throwable t) {
+                        if (original != null) newSoundsInHand.remove(original);
+                    } finally {
+                        OWN_DEADLINE.remove();
+                        wavefront.mc.Timings.sound(System.nanoTime() - began, CUT_SHORT.get());
+                    }
+                });
+            } catch (java.util.concurrent.RejectedExecutionException e) {
+                if (original != null) newSoundsInHand.remove(original);
+            }
+        }
     }
 
     public static void playQueuedObjects() {
@@ -246,7 +290,10 @@ public class RaycastingHelper {
                         : SoundClock.startTime(soonest, travel); // not known when it was made: timed from now, as before
                 if (cfg.soundDelay || made != 0L) s.setStartNanos(start);
             }
-            if (newSound instanceof RedTickableInstance stand) notProcd.remove(stand.original());
+            if (newSound instanceof RedTickableInstance stand) {
+                notProcd.remove(stand.original());
+                newSoundsInHand.remove(stand.original());
+            }
             client.getSoundManager().play(newSound);
         }
     }
@@ -500,7 +547,8 @@ public class RaycastingHelper {
                 ? AcousticSolver.weatherLeavesFrom(world, player, playerPos, madeAt, wavefront.acoustics.Earshot.heardEverywhere(volume))
                 : madeAt;
 
-        long deadline = roundDeadline;
+        Long own = OWN_DEADLINE.get();
+        long deadline = own != null ? own : roundDeadline;
         double coupling = wavefront.acoustics.StructureBorne.coupling(wavefront.mc.Platform.soundName(originalSound));
         AcousticSolver.Solved solved = AcousticSolver.solveShared(world, player, playerPos, sourcePos, deadline, coupling);
         if (solved.partial) CUT_SHORT.set(true);
@@ -788,6 +836,7 @@ public class RaycastingHelper {
     /** Wavefront: drops sounds that were worked out but not yet started. */
     public static void forgetReadySounds() {
         soundsReady.clear();
+        newSoundsInHand.clear();
         waitingBlasts.clear();
     }
 
@@ -1493,6 +1542,7 @@ public class RaycastingHelper {
         rayTasks = null;
         soundTasks = null;
         soundsReady.clear();
+        newSoundsInHand.clear();
         waitingBlasts.clear();
         isRaytracing.set(false);
         try {
