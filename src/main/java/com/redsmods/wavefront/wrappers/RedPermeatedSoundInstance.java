@@ -247,6 +247,11 @@ public class RedPermeatedSoundInstance extends RedTickableInstance {
         return sourceSet ? id : -1;
     }
 
+    /** Wavefront: the sound the game made, that this one plays in its place. */
+    public SoundInstance originalSound() {
+        return wrappedSound();
+    }
+
     /** Wavefront: a second copy of this sound, to be used as one of its echoes. */
     public RedPermeatedSoundInstance newEchoCopy(Vec3 position, float volume) {
         RedPermeatedSoundInstance copy = new RedPermeatedSoundInstance(getSound(), getSource(),

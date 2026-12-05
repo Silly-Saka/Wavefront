@@ -290,8 +290,18 @@ public class Config {
 
     @AutoGen(category = "physics", group = "distance")
     @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.weathering.description")
+    @SerialEntry public boolean weathering = true;
+
+    @AutoGen(category = "physics", group = "distance")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
     @CustomDescription("yacl3.config.wavefront:config.doppler.description")
     @SerialEntry public boolean doppler = true;
+
+    @AutoGen(category = "physics", group = "distance")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.sourceFacing.description")
+    @SerialEntry public boolean sourceFacing = true;
 
     @AutoGen(category = "physics", group = "distance")
     @FloatSlider(min = 0, max = 3, step = 0.1f)
@@ -342,6 +352,11 @@ public class Config {
     @FormatTranslation("wavefront.config.unit.multiplier")
     @CustomDescription("yacl3.config.wavefront:config.waterSurfaceStrength.description")
     @SerialEntry public float waterSurfaceStrength = 1.0f;
+
+    @AutoGen(category = "physics", group = "water")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.waterSurfaceAngle.description")
+    @SerialEntry public boolean waterSurfaceAngle = true;
 
     @AutoGen(category = "physics", group = "water")
     @FloatSlider(min = 0, max = 2, step = 0.05f)

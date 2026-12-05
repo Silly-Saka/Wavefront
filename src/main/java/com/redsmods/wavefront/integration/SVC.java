@@ -175,6 +175,12 @@ public class SVC implements VoicechatPlugin {
             if (channelData.solved == null || now - channelData.solvedAt > 250) {
                 channelData.solved = wavefront.mc.AcousticSolver.solve(mc.level, mc.player, listenerPos, sourcePos);
                 channelData.solvedAt = now;
+                channelData.facing = null;
+                if (Config.getInstance().sourceFacing) {
+                    // A player's voice channel carries their own id: their head says which way they face.
+                    net.minecraft.world.entity.player.Player speaker = mc.level.getPlayerByUUID(channelData.getChannelId());
+                    if (speaker != null) channelData.facing = wavefront.mc.SourceFacing.factors(wavefront.mc.SourceFacing.facing(speaker), sourcePos, listenerPos);
+                }
                 // Voices carry about three times as far as most sounds, hence the volume of 3.
                 if (wavefront.mc.SoundDots.on()) wavefront.mc.SoundDots.emit(mc.level, mc.player, listenerPos, sourcePos, "VOICE", 3f, channelData.solved, true);
             }
@@ -182,7 +188,14 @@ public class SVC implements VoicechatPlugin {
                 if (Config.getInstance().voicechatReverb) fxHandler.applyReverbToSource(openALSource);
                 if (Config.getInstance().voicechatMuffle) {
                     float gain = Config.getInstance().voicechatMuffleVolume ? channelData.solved.gain : 1f;
-                    fxHandler.applyBandGainsToSource(openALSource, gain, channelData.solved.gainLF, channelData.solved.gainHF);
+                    float lf = channelData.solved.gainLF, hf = channelData.solved.gainHF;
+                    double[] facing = channelData.facing;
+                    if (facing != null) {
+                        gain *= (float) facing[0];
+                        lf = Math.min(1f, lf * (float) facing[1]);
+                        hf = Math.min(1f, hf * (float) facing[2]);
+                    }
+                    fxHandler.applyBandGainsToSource(openALSource, gain, lf, hf);
                     // A voice behind a wall keeps more of its low notes than the filter alone can give.
                     fxHandler.applyBassSendToSource(openALSource, Config.getInstance().voicechatMuffleVolume ? channelData.solved.bassSend : 0f);
                 }
@@ -248,6 +261,8 @@ public class SVC implements VoicechatPlugin {
         // Wavefront: the most recent physics result for this speaker, and when it was worked out.
         wavefront.mc.AcousticSolver.Solved solved;
         long solvedAt;
+        // Wavefront: how the speaker's facing changes their voice for the listener {volume, bass, treble}, or null.
+        double[] facing;
         // Wavefront: this speaker's movement, and the pitch their voice is being played at.
         final wavefront.acoustics.VoiceDoppler.Tracker motion = new wavefront.acoustics.VoiceDoppler.Tracker();
         double pitch = 1.0, sentPitch = 1.0;

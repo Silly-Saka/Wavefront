@@ -306,6 +306,7 @@ public class OpenALEffectsHandler {
                     (Config.getInstance().baseReverbGain + reverbStrength * Config.getInstance().reverbGainMultiplier) *
                     Config.getInstance().globalReverbIntensity;
             overallGain = clamp(overallGain, 0.0f, Config.getInstance().maxOverallGain);
+            if (wavefront.acoustics.Atmosphere.vacuum()) overallGain = 0f; // no air, no room sound
 
             float gainHF = (1.0f - dynamicAbsorption) * airAbsorptionFactor * enclosureFactor;
             gainHF = clamp(gainHF, 0.1f, 1.0f);

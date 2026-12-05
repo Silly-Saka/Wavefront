@@ -18,20 +18,23 @@ public final class Atmosphere {
     /** One set of air conditions and what follows from them. */
     public static final class Air {
         public final double celsius, humidity, speed;
+        /** No air at all (a space mod's dimension): nothing carries sound but solid blocks. */
+        public final boolean vacuum;
         final double[] dbPerMetre;
 
-        Air(double celsius, double humidity, double speed, double[] dbPerMetre) {
+        Air(double celsius, double humidity, double speed, double[] dbPerMetre, boolean vacuum) {
             this.celsius = celsius;
             this.humidity = humidity;
             this.speed = speed;
             this.dbPerMetre = dbPerMetre;
+            this.vacuum = vacuum;
         }
     }
 
     private static volatile Air now = standard();
 
     private static Air standard() {
-        return new Air(STANDARD_CELSIUS, STANDARD_HUMIDITY, Bands.SPEED_OF_SOUND, AirAbsorption.DB_PER_METRE.clone());
+        return new Air(STANDARD_CELSIUS, STANDARD_HUMIDITY, Bands.SPEED_OF_SOUND, AirAbsorption.DB_PER_METRE.clone(), false);
     }
 
     /** The air as it is now. */
@@ -46,11 +49,30 @@ public final class Atmosphere {
 
     /** Sets the air. Temperature in C, relative humidity in percent. */
     public static void set(double celsius, double humidity) {
+        set(celsius, humidity, 0.0);
+    }
+
+    /**
+     * Sets the air, with the speed of sound given outright (for a gas that is not air, such as
+     * a planet's), or 0 to work it out from the temperature.
+     */
+    public static void set(double celsius, double humidity, double speed) {
         double c = Math.max(COLDEST, Math.min(HOTTEST, celsius));
         double h = Math.max(0.0, Math.min(100.0, humidity));
         double[] table = new double[Bands.COUNT];
         for (int b = 0; b < Bands.COUNT; b++) table[b] = AirAbsorption.dbPerMetre(Bands.HZ[b], c, h);
-        now = new Air(c, h, speedAt(c), table);
+        now = new Air(c, h, speed > 0 ? speed : speedAt(c), table, false);
+    }
+
+    /** No air: sound only through solid blocks. */
+    public static void setVacuum() {
+        Air standard = standard();
+        now = new Air(standard.celsius, 0.0, standard.speed, standard.dbPerMetre, true);
+    }
+
+    /** Whether there is no air. */
+    public static boolean vacuum() {
+        return now.vacuum;
     }
 
     /** Back to standard air. */

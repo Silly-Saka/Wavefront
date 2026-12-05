@@ -618,12 +618,22 @@ public class RaycastingHelper {
         boolean thunder = originalSound.getSource() == net.minecraft.sounds.SoundSource.WEATHER
                 && (originalSound instanceof RedPermeatedSoundInstance p ? p.getVolume() : volume) >= 1f;
         float bassSend = thunder ? 0f : solved.bassSend; // (solved may be shared with other sounds: not changed)
+        // A voice is quieter and duller from behind whoever made it.
+        SoundInstance speaker = originalSound instanceof RedPermeatedSoundInstance faced ? faced.originalSound()
+                : originalSound instanceof RedSoundInstance plain ? plain.getOriginal() : null;
+        double[] facing = wavefront.mc.SourceFacing.factors(speaker, sourcePos, playerPos);
+        float bandGain = solved.gain, bandLF = solved.gainLF, bandHF = solved.gainHF;
+        if (facing != null) {
+            bandGain *= (float) facing[0];
+            bandLF = Math.min(1f, bandLF * (float) facing[1]);
+            bandHF = Math.min(1f, bandHF * (float) facing[2]);
+        }
 
         if (originalSound instanceof RedPermeatedSoundInstance) { // a sound that is already playing
             RedPermeatedSoundInstance playing = (RedPermeatedSoundInstance) originalSound;
             playing.setTargetPosition(solved.position);
             playing.setTargetVolume(volume);
-            playing.setBandGains(solved.gain, solved.gainLF, solved.gainHF, false);
+            playing.setBandGains(bandGain, bandLF, bandHF, false);
             playing.setBassSend(bassSend, false);
             playing.setSubtitleLook(wavefront.mc.Subtitles.heard(echoVolume, solved), wavefront.mc.Subtitles.muffled(solved));
             playing.setAttenuationMultiplier(1f);
@@ -637,7 +647,7 @@ public class RaycastingHelper {
         RedPermeatedSoundInstance newSound = new RedPermeatedSoundInstance(
                 originalSound.getSound(), originalSound.getSource(), solved.position,
                 Math.max(0.01f, volume), pitch, original, 1f, 1f);
-        newSound.setBandGains(solved.gain, solved.gainLF, solved.gainHF, true);
+        newSound.setBandGains(bandGain, bandLF, bandHF, true);
         newSound.setBassSend(bassSend, true);
         newSound.setSubtitleLook(wavefront.mc.Subtitles.heard(echoVolume, solved), wavefront.mc.Subtitles.muffled(solved));
         newSound.setMakerVelocity(wavefront.mc.Doppler.makerVelocity(original));

@@ -405,6 +405,15 @@ public class SelfTest {
         Atmosphere.reset();
         near("standard air is back afterwards", Atmosphere.speed(), Bands.SPEED_OF_SOUND, 1e-9);
 
+        // ---------------- which way a voice faces
+        double[] voiceFront = Directivity.factors(1.0), voiceSide = Directivity.factors(0.0), voiceBack = Directivity.factors(-1.0);
+        check("a voice in front is unchanged", voiceFront[0] == 1.0 && voiceFront[1] == 1.0 && voiceFront[2] == 1.0, "");
+        double backDb = -20 * Math.log10(voiceBack[0]), backTopDb = -20 * Math.log10(voiceBack[0] * voiceBack[2]);
+        check("from behind its middle is about 4 dB down and its top about 10 dB", backDb > 3 && backDb < 5 && backTopDb > 9 && backTopDb < 11.5,
+                String.format("(%.1f and %.1f dB)", backDb, backTopDb));
+        check("from the side, about half that", -20 * Math.log10(voiceSide[0]) > 1.5 && -20 * Math.log10(voiceSide[0]) < 2.5, String.format("(%.1f dB)", -20 * Math.log10(voiceSide[0])));
+        check("its bass wraps round the head", voiceBack[1] >= 1.0, String.format("(bass relative to the middle: %.2f)", voiceBack[1]));
+
         // ---------------- distinct echoes
         Echo.Reflection cliff = Echo.reflect(new double[]{0, 1, 0}, new double[]{2, 1, 0}, 0, 20.0);
         near("echo off a wall 20 away: path length", cliff.pathLength, 38.0, 1e-9);
@@ -462,6 +471,19 @@ public class SelfTest {
         near("air to lava costs 35.9 dB", Medium.crossingLossDb(Medium.AIR, lava), 35.9, 0.1);
         near("water to lava costs about 2.2 dB", Medium.crossingLossDb(water, lava), 2.2, 0.1);
         near("a medium loses nothing meeting itself", Medium.crossingLossDb(water, water), 0, 1e-9);
+        near("straight down, the slanting rule gives the straight-on loss", Medium.crossingLossDb(Medium.AIR, water, 1.0), Medium.crossingLossDb(Medium.AIR, water), 0.01);
+        double tenDegrees = Medium.crossingLossDb(Medium.AIR, water, Math.cos(Math.toRadians(10)));
+        check("10 degrees off straight down costs a little more", tenDegrees > 29.6 && tenDegrees < 34,
+                String.format("(%.1f dB)", tenDegrees));
+        near("past the 13-degree cone almost nothing gets in", Medium.crossingLossDb(Medium.AIR, water, Math.cos(Math.toRadians(20))),
+                Medium.crossingLossDb(Medium.AIR, water) + Medium.MOST_EXTRA_FOR_ANGLE_DB, 0.01);
+        near("a slanting crossing costs the same in both directions", Medium.crossingLossDb(water, Medium.AIR, Math.cos(Math.toRadians(10))), tenDegrees, 1e-9);
+        AcousticMaterial earth = db.material("packed_earth"), wetEarth = earth.surfaceToward(db.material("water"), 0.5, "soaked");
+        check("soaked earth soaks up about half as much", Math.abs(wetEarth.middleAbsorption() - (earth.middleAbsorption() + db.material("water").middleAbsorption()) / 2) < 1e-9
+                && wetEarth.middleAbsorption() < earth.middleAbsorption() * 0.6, String.format("(%.2f against %.2f)", wetEarth.middleAbsorption(), earth.middleAbsorption()));
+        check("and lets through what it did", wetEarth.realLoss1m == earth.realLoss1m, "");
+        check("snow soaks up more than twice as much of a sound's middle as earth", db.material("snow").middleAbsorption() > 2 * earth.middleAbsorption(),
+                String.format("(%.2f against %.2f)", db.material("snow").middleAbsorption(), earth.middleAbsorption()));
         MediaPath dive = new MediaPath();
         dive.step(Medium.AIR, 10);
         dive.step(water, 14.4729);

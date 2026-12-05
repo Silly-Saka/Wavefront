@@ -9,6 +9,20 @@ public final class MediaPath {
     private Medium current;
     private double seconds, length, airLength, crossingLossDb, pending;
     private int crossings;
+    /** How steeply the stretch being followed runs (cosine of its angle from straight up or down), when slant counts. */
+    private double steepness = 1.0;
+    private boolean slant;
+
+    /**
+     * Says which way the next stretches run. With {@code slant} on, a crossing of a water or lava
+     * surface costs more the shallower the path meets it (see {@link Medium#crossingLossDb(Medium, Medium, double)}).
+     * Surfaces are taken as level, as fluid surfaces in the game are.
+     */
+    public void heading(double dx, double dy, double dz, boolean slant) {
+        double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        this.steepness = length < 1e-9 ? 1.0 : Math.abs(dy) / length;
+        this.slant = slant;
+    }
 
     /**
      * The next stretch of the path: {@code metres} long, all inside {@code medium}.
@@ -32,7 +46,7 @@ public final class MediaPath {
             step(medium, start);
         }
         if (current != null && medium != current) {
-            crossingLossDb += Medium.crossingLossDb(current, medium);
+            crossingLossDb += slant ? Medium.crossingLossDb(current, medium, steepness) : Medium.crossingLossDb(current, medium);
             crossings++;
         }
         current = medium;

@@ -110,6 +110,8 @@ public abstract class SoundSystemMixin {
 
                 // Wavefront: a footstep or a growl stays put, but whoever made it may be running.
                 wavefront.mc.Doppler.noteMaker(client.level, sound, soundPos);
+                // Wavefront: and which way it was facing, for a voice (see SourceFacing).
+                wavefront.mc.SourceFacing.noteSpeaker(client.level, sound, soundPos);
                 // Wavefront: has the sound's recording listened to, in the background, to see whether it is a bang.
                 wavefront.mc.SoundMeasures.want(sound);
 

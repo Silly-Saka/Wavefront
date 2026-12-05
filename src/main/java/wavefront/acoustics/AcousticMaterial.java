@@ -59,6 +59,29 @@ public final class AcousticMaterial {
         return thin + (full - thin) * t;
     }
 
+    /**
+     * This material with its surface part of the way to another's: what sound bouncing off it
+     * meets when it is soaked (towards water) or frozen hard (towards ice). Only how much the
+     * surface soaks up and scatters changes; what passes through a block is left as it was.
+     */
+    public AcousticMaterial surfaceToward(AcousticMaterial other, double share, String name) {
+        double s = Math.max(0.0, Math.min(1.0, share));
+        double[] absorbs = new double[Bands.COUNT], scatters = new double[Bands.COUNT];
+        for (int b = 0; b < Bands.COUNT; b++) {
+            absorbs[b] = absorption[b] + (other.absorption[b] - absorption[b]) * s;
+            scatters[b] = scattering[b] + (other.scattering[b] - scattering[b]) * s;
+        }
+        AcousticMaterial m = new AcousticMaterial(name, absorbs, scatters, realLoss1m, realLossThin, density, soundSpeed, lossFactor);
+        m.gameLoss1m = gameLoss1m;
+        m.gameLossThin = gameLossThin;
+        return m;
+    }
+
+    /** How much of a sound's middle (500 Hz to 2 kHz) this surface soaks up. */
+    public double middleAbsorption() {
+        return (absorption[3] + absorption[4] + absorption[5]) / 3.0;
+    }
+
     static final double THIN = 0.05;
     private static final double LOG_RANGE = Math.log(1.0 / THIN);
 }

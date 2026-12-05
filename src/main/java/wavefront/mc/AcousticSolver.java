@@ -151,6 +151,7 @@ public final class AcousticSolver {
                     }
                 }
                 blockInfo.clear();
+                Weathering.clear();
             } catch (Exception e) {
                 databaseFailed = true;
                 WavefrontMod.DEBUG_LOGGER.error("Could not load the acoustic database; physics mode is off", e);
@@ -165,6 +166,7 @@ public final class AcousticSolver {
             database = null;
             databaseFailed = false;
             blockInfo.clear();
+            Weathering.clear();
         }
     }
 
@@ -290,6 +292,7 @@ public final class AcousticSolver {
         double[] src = {source.x, source.y, source.z};
         List<Propagation.Arrival> arrivals = Propagation.list();
 
+        boolean vacuum = wavefront.acoustics.Atmosphere.vacuum();
         boolean[] touchedFluid = {false};
         Occlusion direct = traceDirect(level, db, listener, source, sourceCell, touchedFluid);
         double[] throughWalls = direct.energy();
@@ -300,7 +303,7 @@ public final class AcousticSolver {
         Propagation.Arrival straightArrival = Propagation.straight(src, straight, throughWalls);
         if (wet) applyMedia(level, db, cfg, straightArrival, src, lis);
         arrivals.add(straightArrival);
-        if (!direct.blocked()) { // in plain view
+        if (!direct.blocked() && !vacuum) { // in plain view
             if (Visualiser.wantsPaths()) Visualiser.record(source, listener, false, null, null);
             return finish(level, listener, lis, src, arrivals, cfg, listenerIn, wet, null);
         }
@@ -313,7 +316,7 @@ public final class AcousticSolver {
             // No time left this round: leave the search out and say so.
             partial = deadline != 0L && System.nanoTime() > deadline;
         }
-        if (cfg.diffraction && midThrough < 0.25 && straight <= cfg.bendRange() && !partial) {
+        if (cfg.diffraction && midThrough < 0.25 && straight <= cfg.bendRange() && !partial && !vacuum) {
             WorldView view = new WorldView(level, player, db, sourceCell);
             int margin = Math.max(6, Math.min(16, (int) (straight / 2) + 4));
             PathFinder finder = new PathFinder(view, cfg.searchBudget()).deadline(deadline);
@@ -339,7 +342,7 @@ public final class AcousticSolver {
         Propagation.Arrival throughBlocks = null;
         StructureBorne.Path solidPath = null;
         if (cfg.structureBorne && coupling > 0 && cfg.structureStrength > 0 && !wet
-                && !(deadline != 0L && System.nanoTime() > deadline)) {
+                && !(deadline != 0L && System.nanoTime() > deadline && !vacuum)) {
             int range = Math.max(4, Math.min(64, cfg.structureRange));
             WorldView solids = new WorldView(level, player, db, sourceCell);
             solidPath = StructureBorne.find(solids, src, lis, coupling * cfg.structureStrength, Math.min(20000, range * range * 6), range);
@@ -351,6 +354,17 @@ public final class AcousticSolver {
             }
         }
         if (drawn != null) Visualiser.record(source, listener, true, drawn, solidPath);
+        if (vacuum) {
+            // No air: only what comes through solid blocks is heard (and that through the
+            // listener's own contact with them).
+            arrivals.clear();
+            if (throughBlocks == null) {
+                Solved silent = new Solved(source, 0f, 0f, 0f, straight, straight / (float) wavefront.acoustics.Atmosphere.speed());
+                silent.blocked = true;
+                return silent;
+            }
+            arrivals.add(throughBlocks);
+        }
 
         Solved result = finish(level, listener, lis, src, arrivals, cfg, listenerIn, wet, throughBlocks);
         result.partial = partial;
@@ -443,6 +457,7 @@ public final class AcousticSolver {
             double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (length < 1e-6) continue;
             int samples = Math.max(1, Math.min(MEDIA_MAX_SAMPLES, (int) Math.ceil(length / MEDIA_STEP)));
+            path.heading(dx, dy, dz, Config.getInstance().waterSurfaceAngle);
             for (int k = 0; k < samples; k++) {
                 double t = (k + 0.5) / samples;
                 path.step(mediumAt(level, db, pos, a[0] + dx * t, a[1] + dy * t, a[2] + dz * t), length / samples);
@@ -677,7 +692,7 @@ public final class AcousticSolver {
         List<EchoResult> found = new java.util.ArrayList<>();
         Config cfg = Config.getInstance();
         AcousticDatabase db = database();
-        if (db == null || !cfg.echoes || loudness <= 0.01f) return found;
+        if (db == null || !cfg.echoes || loudness <= 0.01f || wavefront.acoustics.Atmosphere.vacuum()) return found;
 
         double[] lis = {listener.x, listener.y, listener.z};
         double[] src = {source.x, source.y, source.z};
@@ -697,8 +712,15 @@ public final class AcousticSolver {
             // Find the nearest surface straight out from between the source and the listener.
             Vec3 end = new Vec3(middle.x + direction.getStepX() * range, middle.y + direction.getStepY() * range,
                     middle.z + direction.getStepZ() * range);
-            BlockHitResult hit = level.clip(new ClipContext(middle, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+            // Below a listener in the air, the surface of water or lava counts as well: sound in air
+            // cannot get into a liquid and nearly all of it bounces back, so a still pond or lake
+            // is as good a mirror as stone (which is why voices carry over water).
+            boolean liquids = direction == Direction.DOWN && !wet;
+            BlockHitResult hit = level.clip(new ClipContext(middle, end, ClipContext.Block.COLLIDER,
+                    liquids ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE, player));
             if (hit.getType() != HitResult.Type.BLOCK) continue;
+            FluidState liquid = liquids ? level.getFluidState(hit.getBlockPos()) : null;
+            boolean liquidSurface = liquid != null && !liquid.isEmpty();
             Vec3 at = hit.getLocation();
             double plane = axis == 0 ? at.x : axis == 1 ? at.y : at.z;
 
@@ -716,7 +738,9 @@ public final class AcousticSolver {
             int[] depths = new int[25];
             for (int du = -2; du <= 2; du++) {
                 for (int dv = -2; dv <= 2; dv++) {
-                    depths[(du + 2) * 5 + dv + 2] = surfaceDepth(view, cell, axis, u, v, du, dv, behind, sign, reach);
+                    depths[(du + 2) * 5 + dv + 2] = liquidSurface
+                            ? liquidTop(level, view, cell, u, v, du, dv, behind)
+                            : surfaceDepth(view, cell, axis, u, v, du, dv, behind, sign, reach);
                 }
             }
             Echo.Patch patch = Echo.patch(depths);
@@ -749,7 +773,10 @@ public final class AcousticSolver {
             surface[u] += column / 5 - 2;
             surface[v] += column % 5 - 2;
             surface[axis] = behind + sign * depths[column];
-            AcousticMaterial material = info(db, level.getBlockState(new BlockPos(surface[0], surface[1], surface[2]))).material;
+            AcousticMaterial material = liquidSurface
+                    ? db.material(liquid.is(FluidTags.LAVA) ? "lava" : "water")
+                    : Weathering.surface(db, level, new BlockPos(surface[0], surface[1], surface[2]), direction.getOpposite());
+            if (material == null) continue;
             double seconds = reflection.pathLength / wavefront.acoustics.Atmosphere.speed(), airShare = 1.0, crossingLoss = 0.0;
             if (wet) {
                 MediaPath path = media(level, db, src, off, lis);
@@ -783,6 +810,19 @@ public final class AcousticSolver {
      * is set back, negative if it sticks out, {@link Echo#NO_SURFACE} if there is no face within
      * {@code reach} blocks. A face is a solid block with an open block in front of it.
      */
+    /**
+     * For a liquid surface below the listener: 0 if this column of the patch is the top of a
+     * liquid with open air above it, {@link Echo#NO_SURFACE} otherwise.
+     */
+    private static int liquidTop(Level level, WorldView view, int[] cell, int u, int v, int du, int dv, int y) {
+        int[] c = cell.clone();
+        c[u] += du;
+        c[v] += dv;
+        BlockPos at = new BlockPos(c[0], y, c[2]);
+        if (level.getFluidState(at).isEmpty() || !level.getFluidState(at.above()).isEmpty()) return Echo.NO_SURFACE;
+        return view.isOpen(c[0], y + 1, c[2]) ? 0 : Echo.NO_SURFACE;
+    }
+
     private static int surfaceDepth(WorldView view, int[] cell, int axis, int u, int v, int du, int dv, int behind, int sign, int reach) {
         int[] c = cell.clone();
         c[u] += du;

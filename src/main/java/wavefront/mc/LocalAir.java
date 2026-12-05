@@ -37,7 +37,7 @@ public final class LocalAir {
 
     /** Once a game tick, on the game's thread. */
     public static void tick(Level level, Player player, boolean on) {
-        if (!on || level == null || player == null) {
+        if (level == null || player == null) {
             if (known) {
                 Atmosphere.reset();
                 known = false;
@@ -47,9 +47,25 @@ public final class LocalAir {
         if (level != lastLevel) {
             lastLevel = level;
             known = false; // a new world or dimension: take its air at once
+            DimensionAir.reload();
         }
         if (known && ++ticks < 20) return;
         ticks = 0;
+        // Air given outright for this dimension (dimension_air.json) holds whatever the setting.
+        DimensionAir.Air given = DimensionAir.of(level);
+        if (given != null) {
+            if (given.vacuum()) Atmosphere.setVacuum();
+            else Atmosphere.set(given.celsius(), given.humidity(), given.speed());
+            known = true;
+            return;
+        }
+        if (!on) {
+            Atmosphere.reset(); // standard air, looked at again in a second
+            celsius = Atmosphere.STANDARD_CELSIUS;
+            humidity = Atmosphere.STANDARD_HUMIDITY;
+            known = true;
+            return;
+        }
         try {
             BlockPos pos = BlockPos.containing(player.getEyePosition());
             Biome biome = level.getBiome(pos).value();
@@ -79,6 +95,7 @@ public final class LocalAir {
     /** What Show Timings says about the air. */
     public static String describe() {
         Atmosphere.Air air = Atmosphere.now();
+        if (air.vacuum) return "no air";
         return String.format("air %.0f C %.0f%%", air.celsius, air.humidity);
     }
 
