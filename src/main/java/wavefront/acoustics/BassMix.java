@@ -17,9 +17,10 @@ public final class BassMix {
      * same open flat ground: about 5.7 dB more than open air, because the bounce off the ground
      * adds to the direct sound (the textbook figure for a perfect mirror is 6). Wave results are
      * divided by this, so a sound in the open plays as it was recorded and only the surroundings
-     * change it.
+     * change it. At 250 Hz (Room Resonance only) the bounce and the direct sound are further out
+     * of step, and the simulation gives 4.9 dB.
      */
-    public static final double[] OPEN_GROUND = {3.7, 3.7};
+    public static final double[] OPEN_GROUND = {3.7, 3.7, 3.1};
     /** Bass is never raised by more than this (energy; 4 is 6 dB). */
     public static final double MAX_BOOST = 4.0;
     /** Below this share of bass getting straight through, the blocks in the way count as a wall (6 dB). */

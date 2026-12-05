@@ -126,7 +126,8 @@ public final class BassLayer {
         }
         long now = System.nanoTime();
         if (now - wantedAt > IDLE_NANOS) return;
-        int detail = Math.max(1, Math.min(3, cfg.waveDetail)), range = Math.max(8, Math.min(48, cfg.waveRange));
+        // Room Resonance: everything on half-block cells, and 250 Hz on quarter-block cells close by.
+        int detail = cfg.roomResonance ? 4 : Math.max(1, Math.min(3, cfg.waveDetail)), range = Math.max(8, Math.min(48, cfg.waveRange));
         boolean blast = cfg.blastWave && cfg.blastStrength > 0f;
         boolean due = attemptLevel != level || attemptDetail != detail || attemptRange != range || attemptBlast != blast
                 || attemptAt.distanceToSqr(listener) > MOVE * MOVE || now - attemptNanos > REFRESH_NANOS;
@@ -159,6 +160,9 @@ public final class BassLayer {
 
     // ------------------------------------------------------------------ one run
 
+    /** How far round the listener room resonance (250 Hz) is worked out, in blocks each way. */
+    private static final int RESONANCE_RANGE = 12;
+
     private static BassField compute(Level level, Vec3 listener, int detail, int range, boolean blast) {
         AcousticDatabase db = AcousticSolver.database();
         if (db == null) return null;
@@ -179,6 +183,17 @@ public final class BassLayer {
         if (detail >= 3) {
             BassField field = fine.solveAll(listener.x, listener.y, listener.z, 2, threads, RUNNER);
             if (field != null && coarse != null) field.withBlast(coarse.solve(0, listener.x, listener.y, listener.z, threads, RUNNER, true));
+            if (field != null && detail >= 4) {
+                // Room resonance: 250 Hz needs cells a quarter of a block across, 64 to a block,
+                // so it is only done close by.
+                int near = Math.min(range, RESONANCE_RANGE), nearUp = Math.max(6, near * 2 / 3);
+                int qx = head.getX() - near, qy = head.getY() - nearUp, qz = head.getZ() - near;
+                int qbx = 2 * near + 1, qby = 2 * nearUp + 1, qbz = 2 * near + 1;
+                WaveGrid quarter = new WaveGrid(qx, qy, qz, qbx, qby, qbz, 4);
+                copyQuarter(level, db, quarter, qx, qy, qz, qbx, qby, qbz);
+                BassField.Layer layer = quarter.solve(2, listener.x, listener.y, listener.z, threads, RUNNER);
+                if (layer != null) field = field.plus(layer);
+            }
             return field;
         }
         BassField.Layer low = coarse.solve(0, listener.x, listener.y, listener.z, threads, RUNNER, blast);
@@ -194,7 +209,7 @@ public final class BassLayer {
         final boolean full;
         final float surface;
         final double[][] boxes;
-        private volatile WaveShape one, two;
+        private volatile WaveShape one, two, four;
 
         Cell(boolean full, float surface, double[][] boxes) {
             this.full = full;
@@ -206,6 +221,10 @@ public final class BassLayer {
             if (n == 1) {
                 WaveShape s = one;
                 return s != null ? s : (one = WaveShape.of(boxes, 1));
+            }
+            if (n == 4) {
+                WaveShape s = four;
+                return s != null ? s : (four = WaveShape.of(boxes, 4));
             }
             WaveShape s = two;
             return s != null ? s : (two = WaveShape.of(boxes, 2));
@@ -246,6 +265,29 @@ public final class BassLayer {
         }
         if (coarse != null) coarse.build();
         if (fine != null) fine.build();
+    }
+
+    /** As copyBlocks, for the quarter-block grid of room resonance. */
+    private static void copyQuarter(Level level, AcousticDatabase db, WaveGrid grid, int ox, int oy, int oz, int bx, int by, int bz) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = oy; y < oy + by; y++) {
+            for (int z = oz; z < oz + bz; z++) {
+                for (int x = ox; x < ox + bx; x++) {
+                    pos.set(x, y, z);
+                    BlockState state = level.getBlockState(pos);
+                    if (state.isAir()) continue;
+                    Cell cell = CELLS.get(state);
+                    if (cell == null) {
+                        cell = classify(level, db, pos, state);
+                        CELLS.put(state, cell);
+                    }
+                    if (cell == Cell.AIR) continue;
+                    if (cell.full) grid.setFull(x, y, z, cell.surface);
+                    else grid.setShape(x, y, z, cell.shape(4), cell.surface);
+                }
+            }
+        }
+        grid.build();
     }
 
     private static Cell classify(Level level, AcousticDatabase db, BlockPos pos, BlockState state) {

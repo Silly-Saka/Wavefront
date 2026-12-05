@@ -1088,6 +1088,17 @@ public class SelfTest {
         near("the open-ground reference matches the coarse simulation at 63 Hz", db(coarseGround[0]), db(BassMix.OPEN_GROUND[0]), 1.0);
         near("the open-ground reference matches the simulation at 63 Hz", db(onGround[0]), db(BassMix.OPEN_GROUND[0]), 1.0);
         near("the open-ground reference matches the simulation at 125 Hz", db(onGround[1]), db(BassMix.OPEN_GROUND[1]), 1.0);
+        // Room resonance: 250 Hz on quarter-block cells.
+        WaveGrid quarterOpen = new WaveGrid(0, 0, 0, 16, 12, 16, 4);
+        quarterOpen.build();
+        BassField quarterAir = new BassField(8.5, 6.5, 8.5, null, null, quarterOpen.solve(2, 8.5, 6.5, 8.5, 1, WaveGrid.SERIAL));
+        double quarterWorst = 0;
+        for (double[] p : new double[][]{{11.5, 6.5, 8.5}, {14.5, 6.5, 8.5}, {8.5, 2.5, 8.5}, {12.5, 9.5, 12.5}, {10.3, 8.1, 5.2}}) {
+            quarterWorst = Math.max(quarterWorst, Math.abs(db(quarterAir.sample(p[0], p[1], p[2])[2])));
+        }
+        check("250 Hz on quarter-block cells: open air comes out as open air, within 2 dB", quarterWorst < 2.0, String.format("(worst %.2f dB)", quarterWorst));
+        double quarterGround = new BassField(8.5, 7.62, 16.5, null, null, waveRoom(4, 0, false, null).solve(2, 8.5, 7.62, 16.5, 1, WaveGrid.SERIAL)).sample(16.5, 6.5, 16.5)[2];
+        near("the open-ground reference matches the simulation at 250 Hz", db(quarterGround), db(BassMix.OPEN_GROUND[2]), 1.0);
 
         // ---- a wall to the ceiling: sealed, then with a doorway, then with the doorway shut
         double[] src = {26.5, 6.5, 16.5};

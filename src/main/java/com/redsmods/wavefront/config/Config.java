@@ -87,6 +87,7 @@ public class Config {
         c.searchTimeMs = Math.min(chosen.searchTimeMs, cap.searchTimeMs);
         c.waveBass = chosen.waveBass && cap.waveBass;
         c.waveDetail = Math.min(chosen.waveDetail, cap.waveDetail);
+        c.roomResonance = chosen.roomResonance && cap.roomResonance;
         c.waveRange = Math.min(chosen.waveRange, cap.waveRange);
         c.structureRange = Math.min(chosen.structureRange, cap.structureRange);
         c.echoCount = Math.min(chosen.echoCount, cap.echoCount);
@@ -167,6 +168,7 @@ public class Config {
                 c.diffractionSearchBudget = 20000;
                 c.searchTimeMs = 250;
                 c.waveDetail = 3;
+                c.roomResonance = true;
                 c.waveRange = 32;
                 c.structureRange = 48;
                 c.echoCount = 3;
@@ -380,6 +382,11 @@ public class Config {
     @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
     @CustomDescription("yacl3.config.wavefront:config.fullBass.description")
     @SerialEntry public boolean fullBass = true;
+
+    @AutoGen(category = "physics", group = "bass")
+    @Boolean(formatter = Boolean.Formatter.ON_OFF, colored = true)
+    @CustomDescription("yacl3.config.wavefront:config.roomResonance.description")
+    @SerialEntry public boolean roomResonance = false;
 
     @AutoGen(category = "physics", group = "bass")
     @FloatSlider(min = 0, max = 1, step = 0.05f)

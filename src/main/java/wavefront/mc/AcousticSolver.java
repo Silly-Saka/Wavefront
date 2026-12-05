@@ -439,6 +439,18 @@ public final class AcousticSolver {
             return state.isAir() || state.getCollisionShape(level, pos).isEmpty() ? Medium.AIR : null;
         }
         if (y > pos.getY() + fluid.getHeight(level, pos)) return Medium.AIR; // above the surface, in the same block
+        // A waterlogged block (a slab, stairs, a fence under water) is water only round the block
+        // itself: the solid part of it is a solid, as on dry land.
+        BlockState state = level.getBlockState(pos);
+        if (!state.isAir()) {
+            VoxelShape shape = state.getCollisionShape(level, pos);
+            if (!shape.isEmpty()) {
+                double lx = x - pos.getX(), ly = y - pos.getY(), lz = z - pos.getZ();
+                for (net.minecraft.world.phys.AABB box : shape.toAabbs()) {
+                    if (lx >= box.minX && lx <= box.maxX && ly >= box.minY && ly <= box.maxY && lz >= box.minZ && lz <= box.maxZ) return null;
+                }
+            }
+        }
         return fluid.is(FluidTags.LAVA) ? db.lava() : db.water();
     }
 
@@ -896,7 +908,7 @@ public final class AcousticSolver {
         public AcousticMaterial solidAt(int x, int y, int z) {
             scratch.set(x, y, z);
             BlockState state = level.getBlockState(scratch);
-            if (state.isAir() || !state.getFluidState().isEmpty()) return null;
+            if (state.isAir()) return null; // (water itself has no shape, so it is left out below; a waterlogged block is still solid)
             BlockInfo info = info(db, state);
             if (info.ignored() || state.getCollisionShape(level, scratch).isEmpty()) return null;
             return info.material;

@@ -51,6 +51,9 @@ YetAnotherConfigLib is no longer needed on any of them.
 - **Blast wave** — A loud bang between walls rolls in: its low rumble keeps arriving for about half a second after the bang itself. In the open it doesn't. The mod tells a bang by listening to the sound (sudden, bassy, played to carry far) rather than by its name, so bangs from other mods count too.
 - **Speed of sound** — Distant sounds take time to reach you.
 - **Weather and biome air** — The air follows the biome, height, weather and time of day, also for biomes from other mods. Damp air carries high notes further (rain makes far sounds crisper), cold air is slower and warm air faster, and caves have damp cave air.
+- **Wet, frozen and snowy ground** — Snow, carpet and moss on a floor soak up sound; rain-soaked ground reflects more, and so does frozen ground.
+- **Voices face a way** — Mobs, players and voice chat are quieter and duller from behind.
+- **Water surfaces** — Ponds and lakes give echoes, and sound gets into water only from nearly straight above.
 - **Doppler effect** — Moving sounds can change pitch depending on their movement relative to the player.
 - **Echoes** — Large surfaces can reflect sound, including music and looping sounds.
 - **Underwater audio** — Sound travels differently through water and lava, including changes to speed, volume, and direction.

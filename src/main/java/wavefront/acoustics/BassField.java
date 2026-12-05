@@ -116,6 +116,13 @@ public final class BassField {
         this.listenerZ = lz;
     }
 
+    /** This field with one more band on top, worked out on a grid of its own. */
+    public BassField plus(Layer next) {
+        Layer[] more = java.util.Arrays.copyOf(layers, layers.length + 1);
+        more[layers.length] = next;
+        return new BassField(listenerX, listenerY, listenerZ, more).withBlast(blast);
+    }
+
     /** Says which layer was run with its late shares recorded. It need not be one of this field's own bands. */
     public BassField withBlast(Layer layer) {
         this.blast = layer;
@@ -133,7 +140,7 @@ public final class BassField {
         return layer == null ? null : layer.late(x, y, z);
     }
 
-    /** How many bands were simulated: 1 (63 Hz) or 2 (63 and 125 Hz). */
+    /** How many bands were simulated: 1 (63 Hz), 2 (63 and 125 Hz) or 3 (and 250 Hz). */
     public int bands() {
         return layers.length;
     }

@@ -28,8 +28,8 @@ public final class WaveGrid {
         for (int i = 0; i < parts; i++) body.accept(i);
     };
 
-    /** The bands that can be simulated, lowest first: 63 Hz, then 125 Hz. */
-    public static final int MAX_BANDS = 2;
+    /** The bands that can be simulated, lowest first: 63 Hz, 125 Hz, and 250 Hz (on quarter-block cells only). */
+    public static final int MAX_BANDS = 3;
 
     /** How far the wave moves per step, in cells. Above 1/sqrt(3) the stepping blows up. */
     static final float COURANT = 0.5735f;
