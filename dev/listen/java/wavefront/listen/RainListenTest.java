@@ -210,9 +210,15 @@ public class RainListenTest implements FabricClientGameTest {
         context.runOnClient(client -> wavefront.mc.SourceSize.enabled = false);
         turnParts(context, server, "nosize");
         context.runOnClient(client -> wavefront.mc.SourceSize.enabled = true);
-        setRhythm(context, false);
-        turnParts(context, server, "notiming");
-        setRhythm(context, true);
+        // Lightning right beside the player with one feature off at a time: which one makes it louder than vanilla.
+        String[][] features = {{"blastWave"}, {"fullBass"}, {"echoes"}, {"reverb"}};
+        for (String[] off : features) {
+            set(context, off, false);
+            String name = "no-" + String.join("-", off);
+            spin(context, server, name + "-settle", 2.0, 0, false, false);
+            spin(context, server, name + "-thunder-close", PART_SECONDS, 0, true, false);
+            set(context, off, true);
+        }
     }
 
     private void turnParts(ClientGameTestContext context, TestServerContext server, String who) {
