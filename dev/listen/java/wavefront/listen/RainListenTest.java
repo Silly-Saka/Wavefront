@@ -57,7 +57,11 @@ public class RainListenTest implements FabricClientGameTest {
     /** What was seen of Wavefront's rain sounds during one part. */
     private static final class Stats {
         int ticks, soundTicks, changes, over1, over3, over6, turns, dulled, heavilyDulled, started;
-        double sumAbsDb;
+        double sumAbsDb, roundSum, roundMost, holdSum;
+        int rounds;
+        double lastRound = -1;
+        /** When each new rain sound is set to start, on the sound clock. */
+        final List<Long> starts = new ArrayList<>();
         long firstNanos, lastNanos;
     }
 
@@ -215,6 +219,14 @@ public class RainListenTest implements FabricClientGameTest {
         if (st.ticks == 0) st.firstNanos = now;
         st.lastNanos = now;
         st.ticks++;
+        double round = wavefront.mc.Timings.lastRoundMillis();
+        if (round != st.lastRound) {
+            st.rounds++;
+            st.roundSum += round;
+            st.roundMost = Math.max(st.roundMost, round);
+            st.lastRound = round;
+        }
+        st.holdSum += wavefront.mc.SoundRhythm.holdMillis();
         Vec3 ear = client.player.getEyePosition();
         Map<RedPermeatedSoundInstance, double[]> seen = new HashMap<>();
         for (RedPermeatedSoundInstance s : RaycastingHelper.soundPermInstanceMap.values()) {
@@ -232,6 +244,11 @@ public class RainListenTest implements FabricClientGameTest {
             double[] before = last.get(s);
             if (before == null) {
                 st.started++;
+                if (net.minecraft.client.resources.sounds.SoundInstance.class.isInstance(s)
+                        && wavefront.mc.Platform.soundName(s).contains("rain")) {
+                    long at = s.getStartNanos();
+                    st.starts.add(at != 0L ? at : now);
+                }
                 continue;
             }
             st.changes++;
@@ -255,14 +272,37 @@ public class RainListenTest implements FabricClientGameTest {
         }
     }
 
+    /**
+     * How bunched up the rain sounds' starts are: the spread of how many start in each 100 ms,
+     * relative to the average (about 0.85 for starts at random, 0 for perfectly even, and well
+     * over 1 when they come in bursts), and the most in any 100 ms.
+     */
+    private static double[] bunching(List<Long> starts) {
+        if (starts.size() < 5) return new double[]{0, 0};
+        long first = starts.stream().mapToLong(Long::longValue).min().orElse(0);
+        long last = starts.stream().mapToLong(Long::longValue).max().orElse(0);
+        int bins = (int) Math.max(1, (last - first) / 100_000_000L + 1);
+        int[] count = new int[bins];
+        for (long at : starts) count[(int) Math.min(bins - 1, (at - first) / 100_000_000L)]++;
+        double mean = starts.size() / (double) bins, var = 0;
+        int most = 0;
+        for (int c : count) {
+            var += (c - mean) * (c - mean);
+            most = Math.max(most, c);
+        }
+        return new double[]{Math.sqrt(var / bins) / Math.max(1e-9, mean), most};
+    }
+
     private void writeStats(Path file) {
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(file))) {
-            w.println("part\tticks_per_s\tplaying\tstarted_per_s\tmean_change_db\tover_1db_per_s\tover_3db_per_s\tover_6db_per_s\tturns_over_15deg_per_s\tdulled\theavily_dulled");
+            w.println("part\tbunching\tmost_in_100ms\tticks_per_s\tround_ms\tround_most_ms\thold_ms\tplaying\tstarted_per_s\tmean_change_db\tover_1db_per_s\tover_3db_per_s\tover_6db_per_s\tturns_over_15deg_per_s\tdulled\theavily_dulled");
             for (Map.Entry<String, Stats> e : stats.entrySet()) {
                 Stats s = e.getValue();
                 double secs = Math.max(1e-6, (s.lastNanos - s.firstNanos) / 1e9);
-                w.printf(Locale.ROOT, "%s\t%.1f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.1f\t%.1f\t%.2f\t%.2f%n",
-                        e.getKey(), s.ticks / secs, s.soundTicks / (double) Math.max(1, s.ticks), s.started / secs,
+                double[] spread = bunching(s.starts);
+                w.printf(Locale.ROOT, "%s\t%.2f\t%.0f\t%.1f\t%.0f\t%.0f\t%.0f\t%.1f\t%.1f\t%.2f\t%.1f\t%.1f\t%.1f\t%.1f\t%.2f\t%.2f%n",
+                        e.getKey(), spread[0], spread[1], s.ticks / secs, s.roundSum / Math.max(1, s.rounds), s.roundMost, s.holdSum / Math.max(1, s.ticks),
+                        s.soundTicks / (double) Math.max(1, s.ticks), s.started / secs,
                         s.sumAbsDb / Math.max(1, s.changes), s.over1 / secs, s.over3 / secs, s.over6 / secs, s.turns / secs,
                         s.dulled / (double) Math.max(1, s.soundTicks), s.heavilyDulled / (double) Math.max(1, s.soundTicks));
             }
