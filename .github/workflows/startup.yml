@@ -144,6 +144,7 @@ jobs:
           need onStopAll "the sound engine hooks (SoundSystemMixin)"
           need wrapInstanceToChannel "the playing-sounds hook (ShadowInstanceToChannelMixin)"
           need playAtScheduledTime "the exact-timing hook (ChannelPlayMixin)"
+          need 'wavefront\$sameVolume' "the hook that skips unchanged updates (ChannelQuietMixin)"
           need "implements.*SourceAccessor" "access to a sound's audio source (SourceAccessor)"
           need "implements.*SourceManagerAccessor" "access to a sound's channel (SourceManagerAccessor)"
           # These two are optional hooks, so the game starts without them. Here they must be in.

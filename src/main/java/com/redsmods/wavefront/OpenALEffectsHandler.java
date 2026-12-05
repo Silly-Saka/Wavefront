@@ -148,6 +148,9 @@ public class OpenALEffectsHandler {
             float[] send = reverbSendTarget;
             if (send == null || auxFXSlot == 0) return;
             float[] glided = glideReverbSend(send[0], send[1]);
+            float[] before = sentReverb.get(sourceId);
+            if (before != null && same(before[0], glided[0]) && same(before[1], glided[1])) return;
+            sentReverb.put(sourceId, new float[]{glided[0], glided[1]});
             EXTEfx.alFilterf(sendFilter, EXTEfx.AL_LOWPASS_GAIN, glided[0]);
             EXTEfx.alFilterf(sendFilter, EXTEfx.AL_LOWPASS_GAINHF, glided[1]);
             AL11.alSource3i(sourceId, EXTEfx.AL_AUXILIARY_SEND_FILTER, auxFXSlot, 0, sendFilter);
@@ -656,7 +659,47 @@ public class OpenALEffectsHandler {
      * gain is the overall volume factor; gainLF and gainHF are the extra factors for bass
      * (below about 250 Hz) and treble (above about 5 kHz).
      */
+    // ------------------------------------------------------------------ Wavefront: only real changes
+
+    /**
+     * What each audio source was last given (direct filter, bass send, reverb send). Every playing
+     * sound was given all three again every tick, changed or not, and each time the audio library
+     * works the source out afresh. With Directional Audio on that means working out again how the
+     * sound reaches each ear, for every sound, twenty times a second: with rain and anything else
+     * playing, more than the audio could keep up with (heard as audio lagging and stuttering).
+     * Now only real changes are passed on. Game thread only.
+     */
+    private final java.util.Map<Integer, float[]> sentDirect = new java.util.HashMap<>();
+    private final java.util.Map<Integer, Float> sentBass = new java.util.HashMap<>();
+    private final java.util.Map<Integer, float[]> sentReverb = new java.util.HashMap<>();
+
+    private static boolean same(float a, float b) {
+        return Math.abs(a - b) <= 0.001f + 0.005f * Math.abs(b);
+    }
+
+    /**
+     * Called when an audio source is handed to a new sound: forgets what it was given. For a sound
+     * the mod does not work on (a menu click, a blacklisted sound), also takes off the filter and
+     * extra bass a sound of the mod's left on that source, which the source would otherwise keep.
+     */
+    public void sourceHandedOut(int sourceId, boolean ours) {
+        sentDirect.remove(sourceId);
+        sentBass.remove(sourceId);
+        sentReverb.remove(sourceId);
+        if (ours) return;
+        try {
+            AL11.alSourcei(sourceId, EXTEfx.AL_DIRECT_FILTER, EXTEfx.AL_FILTER_NULL);
+            AL11.alSource3i(sourceId, EXTEfx.AL_AUXILIARY_SEND_FILTER, EXTEfx.AL_EFFECTSLOT_NULL, 1, EXTEfx.AL_FILTER_NULL);
+            AL11.alGetError();
+        } catch (Exception e) {
+            // nothing to take off
+        }
+    }
+
     public void applyBandGainsToSource(int sourceId, float gain, float gainLF, float gainHF) {
+        float[] before = sentDirect.get(sourceId);
+        if (before != null && same(before[0], gain) && same(before[1], gainLF) && same(before[2], gainHF)) return;
+        sentDirect.put(sourceId, new float[]{gain, gainLF, gainHF});
         try {
             if (!EXTEfx.alIsAuxiliaryEffectSlot(auxFXSlot)) {
                 cleanupEFXResources();
@@ -706,10 +749,15 @@ public class OpenALEffectsHandler {
                 if (bassSlot == 0) return;
             }
             if (send <= 0.001f) {
+                Float was = sentBass.put(sourceId, 0f);
+                if (was != null && was == 0f) return;
                 AL11.alSource3i(sourceId, EXTEfx.AL_AUXILIARY_SEND_FILTER, EXTEfx.AL_EFFECTSLOT_NULL, 1, EXTEfx.AL_FILTER_NULL);
                 return;
             }
             send *= distanceFallOff(sourceId);
+            Float was = sentBass.get(sourceId);
+            if (was != null && same(was, send)) return;
+            sentBass.put(sourceId, send);
             EXTEfx.alFilterf(bassSendFilter, EXTEfx.AL_LOWPASS_GAIN, clamp(send / (BASS_LIFT * BASS_SLOT_GAIN), 0.0f, 1.0f));
             EXTEfx.alFilterf(bassSendFilter, EXTEfx.AL_LOWPASS_GAINHF, 0.0f);
             AL11.alSource3i(sourceId, EXTEfx.AL_AUXILIARY_SEND_FILTER, bassSlot, 1, bassSendFilter);

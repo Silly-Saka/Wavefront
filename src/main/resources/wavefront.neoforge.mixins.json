@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_17",
 	"client": [
 		"ChannelPlayMixin",
+		"ChannelQuietMixin",
 		"ShadowInstanceToChannelMixin",
 		"SoundSystemMixin",
 		"SourceAccessor",
