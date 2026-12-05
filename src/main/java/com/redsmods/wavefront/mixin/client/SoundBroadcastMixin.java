@@ -1,6 +1,5 @@
 package com.redsmods.wavefront.mixin.client;
 
-import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -20,7 +19,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * serverCalculations on it can work out how the sound reaches each of them
  * (wavefront.server.ServerCalculations). Only looks; the sound goes out as it would anyway.
  */
-@MixinEnvironment(type = MixinEnvironment.Env.MAIN)
+// On Fabric the list of hooks is made at build time; this puts it with those for both sides.
+// (On NeoForge and Forge it is listed by hand, under "mixins".)
+//? if fabric {
+@dev.kikugie.fletching_table.annotation.MixinEnvironment(type = dev.kikugie.fletching_table.annotation.MixinEnvironment.Env.MAIN)
+//?}
 @Mixin(PlayerList.class)
 public abstract class SoundBroadcastMixin {
     @Shadow @Final private MinecraftServer server;
