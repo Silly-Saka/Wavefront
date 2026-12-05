@@ -644,6 +644,16 @@ public class RaycastingHelper {
         if (originalSound instanceof RedTickableInstance) return; // classic-mode sound left over from a settings change
 
         SoundInstance original = ((RedSoundInstance) originalSound).getOriginal();
+        // A one-off sound of which practically nothing reaches the listener is not played at all.
+        // The usual case is a trial chamber or a mob farm under the ground nearby: dozens of hums
+        // and groans, each muffled to nothing by the earth but each still a sound the audio
+        // library has to mix (with Directional Audio, for each ear). On a player's computer the
+        // spawners of a buried trial chamber were 61 of the 82 sounds playing.
+        if (!solved.partial && !(original instanceof TickableSoundInstance) && !original.isLooping()
+                && wavefront.mc.Subtitles.heard(echoVolume, solved) * (facing != null ? (float) facing[0] : 1f) < SILENT) {
+            wavefront.mc.Voices.silent.incrementAndGet();
+            return;
+        }
         // With Directional Audio on, rain is played from a ready-made left-right copy that skips
         // the per-ear shaping (see FlatRain). Such a copy gets no fall-off with distance from the
         // audio library, so it is given it here, as the game's own would have.
@@ -918,6 +928,9 @@ public class RaycastingHelper {
         float placementLoss = Config.getInstance().experimentalReverb ? 1f - (float) AcousticSolver.echoPlacement() / range : 1f;
         return Math.min(1f, gain / Math.max(0.1f, placementLoss));
     }
+
+    /** Wavefront: below this (about -54 dB) a one-off sound is too quiet to be worth playing. */
+    private static final float SILENT = 0.002f;
 
     /** Wavefront: drops sounds that were worked out but not yet started. */
     public static void forgetReadySounds() {

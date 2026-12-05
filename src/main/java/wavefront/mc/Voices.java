@@ -41,6 +41,8 @@ public final class Voices {
     public static volatile int playing, echoes, blasts;
     /** Extras queued since the last two counts: not yet playing, but about to be. */
     private static final AtomicInteger queuedNow = new AtomicInteger(), queuedBefore = new AtomicInteger();
+    /** One-off sounds left out because nothing of them would be heard. */
+    public static final AtomicInteger silent = new AtomicInteger();
     /** Extras left out since the last report. */
     public static final AtomicInteger leftOut = new AtomicInteger();
     private static volatile long restUntil;
