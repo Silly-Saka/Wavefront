@@ -35,6 +35,8 @@ public final class Doppler {
     /** Call once per game tick with the listener's position. */
     public static void tick(Vec3 listener, boolean paused, double speedOfSound) {
         Config cfg = Config.getInstance();
+        lastAt = null; // (kept only within a tick, so nothing from a world left behind is held on to)
+        lastMaker = null;
         try {
             // Under water sound is about four times faster, so the same movement shifts pitch four times less.
             org.lwjgl.openal.AL11.alSpeedOfSound((float) Math.max(1.0, speedOfSound));
@@ -93,17 +95,7 @@ public final class Doppler {
             net.minecraft.sounds.SoundSource kind = sound.getSource();
             if (kind != net.minecraft.sounds.SoundSource.PLAYERS && kind != net.minecraft.sounds.SoundSource.HOSTILE
                     && kind != net.minecraft.sounds.SoundSource.NEUTRAL) return;
-            net.minecraft.world.phys.AABB near = new net.minecraft.world.phys.AABB(at.x - 0.3, at.y - 0.3, at.z - 0.3, at.x + 0.3, at.y + 0.3, at.z + 0.3);
-            net.minecraft.world.entity.Entity maker = null;
-            double nearest = Double.MAX_VALUE;
-            for (net.minecraft.world.entity.Entity e : level.getEntities((net.minecraft.world.entity.Entity) null, near)) {
-                double dx = e.getX() - at.x, dy = e.getY() - at.y, dz = e.getZ() - at.z;
-                double d = dx * dx + dy * dy + dz * dz;
-                if (d < nearest) {
-                    nearest = d;
-                    maker = e;
-                }
-            }
+            net.minecraft.world.entity.Entity maker = makerAt(level, at);
             if (maker == null) return;
             // Where it was a tick ago against where it is now. (The game's own speed figure is not kept up to date for other players.)
             Vec3 speed = new Vec3(maker.getX() - maker.xo, maker.getY() - maker.yo, maker.getZ() - maker.zo).scale(TICKS_PER_SECOND);
@@ -113,6 +105,32 @@ public final class Doppler {
         } catch (Throwable ignored) {
             // without it the sound simply gets no shift from its maker's movement
         }
+    }
+
+    private static Vec3 lastAt;
+    private static net.minecraft.world.entity.Entity lastMaker;
+
+    /**
+     * Whoever made a sound: the entity nearest the spot it was made at, within a third of a block,
+     * or null. The answer for the last spot is kept, since a new sound is asked about twice in a
+     * row (here, and for which way its maker faces in SourceFacing). Game thread only.
+     */
+    static net.minecraft.world.entity.Entity makerAt(net.minecraft.world.level.Level level, Vec3 at) {
+        if (at == lastAt) return lastMaker;
+        net.minecraft.world.phys.AABB near = new net.minecraft.world.phys.AABB(at.x - 0.3, at.y - 0.3, at.z - 0.3, at.x + 0.3, at.y + 0.3, at.z + 0.3);
+        net.minecraft.world.entity.Entity maker = null;
+        double nearest = Double.MAX_VALUE;
+        for (net.minecraft.world.entity.Entity e : level.getEntities((net.minecraft.world.entity.Entity) null, near)) {
+            double dx = e.getX() - at.x, dy = e.getY() - at.y, dz = e.getZ() - at.z;
+            double d = dx * dx + dy * dy + dz * dz;
+            if (d < nearest) {
+                nearest = d;
+                maker = e;
+            }
+        }
+        lastAt = at;
+        lastMaker = maker;
+        return maker;
     }
 
     /** The speed noted by {@link #noteMaker} for this sound, in blocks per second, or zero. */

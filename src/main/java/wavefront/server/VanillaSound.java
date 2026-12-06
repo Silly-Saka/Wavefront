@@ -38,7 +38,6 @@ final class VanillaSound {
     /** Quieter than this (about -46 dB) is not sent at all. */
     private static final float SILENT = 0.005f;
     private static final int MOST_ECHOES = 4;
-    private static final java.util.Timer LATER = new java.util.Timer("Wavefront late sounds", true);
 
     /**
      * Sends the player the worked-out sound. Returns false if it could not be worked out (out of
@@ -117,7 +116,7 @@ final class VanillaSound {
             player.connection.send(packet);
             return;
         }
-        LATER.schedule(new java.util.TimerTask() {
+        WavefrontServer.TIMER.schedule(new java.util.TimerTask() {
             @Override
             public void run() {
                 try {

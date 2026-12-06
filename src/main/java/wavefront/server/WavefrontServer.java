@@ -58,7 +58,8 @@ public final class WavefrontServer {
 
     /** Players whose Wavefront has said hello since they joined. */
     private static final java.util.Set<java.util.UUID> HAVE_IT = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private static final java.util.Timer TIMER = new java.util.Timer("Wavefront server checks", true);
+    /** The one clock for everything here that happens later: join checks, the terrain feed, late sounds. */
+    static final java.util.Timer TIMER = new java.util.Timer("Wavefront server timer", true);
 
     private static volatile ServerSettings settings;
     private static volatile Path configDir;
@@ -117,11 +118,15 @@ public final class WavefrontServer {
             @Override
             public void run() {
                 if (s == null) return;
-                s.execute(() -> {
-                    ServerPlayer now = s.getPlayerList().getPlayer(id);
-                    if (now == null || HAVE_IT.contains(id) || !settings().requireMod) return;
-                    now.connection.disconnect(turnedAway(settings()));
-                });
+                try {
+                    s.execute(() -> {
+                        ServerPlayer now = s.getPlayerList().getPlayer(id);
+                        if (now == null || HAVE_IT.contains(id) || !settings().requireMod) return;
+                        now.connection.disconnect(turnedAway(settings()));
+                    });
+                } catch (Throwable stopping) {
+                    // the server is shutting down (and an error here would stop the shared timer)
+                }
             }
         }, WAIT_MILLIS);
     }

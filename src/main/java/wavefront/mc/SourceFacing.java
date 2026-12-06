@@ -6,7 +6,6 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import wavefront.acoustics.Directivity;
 
@@ -40,17 +39,7 @@ public final class SourceFacing {
             SoundSource kind = sound.getSource();
             if (kind != SoundSource.PLAYERS && kind != SoundSource.HOSTILE && kind != SoundSource.NEUTRAL && kind != SoundSource.VOICE) return;
             if (!isVoice(Platform.soundName(sound))) return;
-            AABB near = new AABB(at.x - 0.3, at.y - 0.3, at.z - 0.3, at.x + 0.3, at.y + 0.3, at.z + 0.3);
-            Entity speaker = null;
-            double nearest = Double.MAX_VALUE;
-            for (Entity e : level.getEntities((Entity) null, near)) {
-                double dx = e.getX() - at.x, dy = e.getY() - at.y, dz = e.getZ() - at.z;
-                double d = dx * dx + dy * dy + dz * dz;
-                if (d < nearest) {
-                    nearest = d;
-                    speaker = e;
-                }
-            }
+            Entity speaker = Doppler.makerAt(level, at);
             if (speaker == null || speaker == Minecraft.getInstance().player) return; // one's own voice is heard from inside
             FACING.put(sound, facing(speaker));
         } catch (Throwable ignored) {
