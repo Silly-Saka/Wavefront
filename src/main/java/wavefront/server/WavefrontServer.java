@@ -172,11 +172,11 @@ public final class WavefrontServer {
     }
 
     private static Component notice(ServerSettings s) {
-        String text = "This server's sound is made for Wavefront, a sound physics mod: walls muffle sound, it bends round corners, "
-                + "echoes off cliffs and carries through floors. You can play without it. Get it here: ";
+        // Says what to do, not what the mod does: a request from the server, not an advert.
         MutableComponent link = Component.literal(s.modLink).withStyle(Style.EMPTY.withUnderlined(true).withColor(ChatFormatting.AQUA)
                 .withClickEvent(openUrl(s.modLink)));
-        return Component.translatableWithFallback(NOTICE_KEY, text + "%s", link);
+        return Component.translatableWithFallback(NOTICE_KEY,
+                "This server uses the Wavefront mod for its sound. Please install it: %s (you can still play without it)", link);
     }
 
     private static net.minecraft.network.chat.ClickEvent openUrl(String url) {
