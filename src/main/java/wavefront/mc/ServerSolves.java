@@ -40,6 +40,12 @@ public final class ServerSolves {
         tell();
     }
 
+    /** Whether the server this player is on runs Wavefront and offers to work out sounds (for the settings screen). */
+    public static boolean offeredHere() {
+        sameConnection();
+        return offered;
+    }
+
     /** One message of answers from the server. */
     static void accept(String entries) {
         sameConnection();

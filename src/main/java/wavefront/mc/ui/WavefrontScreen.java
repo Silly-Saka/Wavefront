@@ -130,6 +130,9 @@ public class WavefrontScreen extends Screen {
         out.add(topic(placed, "voice", "voicechatMuffle",
                 List.of("voicechatMuffleVolume", "voicechatReverb", "voicechatReverbSelf", "voicechatDoppler"), List.of()));
 
+        // Only on a server running Wavefront that offers to work out sounds: elsewhere it would do nothing.
+        if (!wavefront.mc.ServerSolves.offeredHere()) placed.add("serverCalculations");
+
         // General: whatever belongs to no single topic, plus anything not placed above.
         List<String> general = new ArrayList<>(List.of("physicsSubtitles", "autoQuality", "tickRate", "procRange", "maxSounds", "volumeMultiplier", "disableFXOnUI"));
         List<String> tools = wavefront.mc.Draw.AVAILABLE
