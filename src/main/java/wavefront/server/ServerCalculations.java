@@ -174,7 +174,8 @@ public final class ServerCalculations {
 
     /** Whether every chunk the working-out could look at is loaded, so nothing gets loaded or generated. */
     static boolean loadedAround(ServerLevel level, Vec3 a, Vec3 b, int margin) {
-        if (!(level.getChunkSource() instanceof ServerChunkCache cache)) return false;
+        Object chunks = level.getChunkSource(); // (always a ServerChunkCache; via Object so every Java version accepts the check)
+        if (!(chunks instanceof ServerChunkCache cache)) return false;
         int x0 = ((int) Math.floor(Math.min(a.x, b.x)) - margin) >> 4, x1 = ((int) Math.floor(Math.max(a.x, b.x)) + margin) >> 4;
         int z0 = ((int) Math.floor(Math.min(a.z, b.z)) - margin) >> 4, z1 = ((int) Math.floor(Math.max(a.z, b.z)) + margin) >> 4;
         if ((long) (x1 - x0 + 1) * (z1 - z0 + 1) > 1600) return false; // a sound 600 blocks off: too much to check
