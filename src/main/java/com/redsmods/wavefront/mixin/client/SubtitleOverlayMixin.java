@@ -19,6 +19,9 @@ import wavefront.mc.Subtitles;
  * subtitle box so that they no longer fit, they are left out and the subtitles stay as that mod
  * made them.
  */
+//? if fabric {
+@dev.kikugie.fletching_table.annotation.MixinEnvironment(type = dev.kikugie.fletching_table.annotation.MixinEnvironment.Env.CLIENT)
+//?}
 @Mixin(SubtitleOverlay.class)
 public abstract class SubtitleOverlayMixin {
     // When a subtitle is about to be added: it may be held back, changed or dropped. From

@@ -141,32 +141,6 @@
     },
     "wavefront:config": {
       "category": {
-        "quick": "Quick Setup",
-        "quick.group": {
-          "main": "Start Here"
-        },
-        "physics": "Walls and Diffraction",
-        "physics.group": {
-          "walls": "Walls",
-          "bending": "Diffraction",
-          "distance": "Distance and Motion",
-          "water": "Water and Lava",
-          "bass": "Bass",
-          "structure": "Sound Through Blocks"
-        },
-        "voicechat": "Voice Chat",
-        "voicechat.group": {
-          "main": "Other Players' Voices"
-        },
-        "performance": "Performance",
-        "performance.group": {
-          "rays": "Measuring The Space",
-          "updates": "Updating Sounds",
-          "bending": "Diffraction Search",
-          "bass": "Bass Waves",
-          "structure": "Sound Through Blocks"
-        },
-        "reverb_tuning": "Reverb Tuning",
         "reverb_tuning.group": {
           "main": "Method",
           "global": "Global",
@@ -183,11 +157,6 @@
           "rolloff": "Rolloff",
           "rt60": "RT60 Calculation",
           "interpolation_weights": "Interpolation Weights"
-        },
-        "advanced": "Advanced",
-        "advanced.group": {
-          "tools": "Tools",
-          "classic": "Classic Mode (only used when Sound Physics is off)"
         }
       },
       "raysCast": "Rays Cast",

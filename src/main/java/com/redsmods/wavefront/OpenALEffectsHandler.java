@@ -4,14 +4,11 @@ import com.redsmods.wavefront.ReverbHelpers.EnhancedReverbData;
 import com.redsmods.wavefront.ReverbHelpers.ReverbConstants;
 import com.redsmods.wavefront.config.Config;
 import com.redsmods.wavefront.config.DebugType;
-import com.redsmods.wavefront.wrappers.RedPermeatedSoundInstance;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.openal.AL11;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.EXTEfx;
 
-import java.util.logging.Logger;
 
 import static com.redsmods.wavefront.RaycastingHelper.*;
 import static org.joml.Math.lerp;

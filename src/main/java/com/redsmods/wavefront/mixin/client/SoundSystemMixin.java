@@ -1,7 +1,6 @@
 package com.redsmods.wavefront.mixin.client;
 
 import com.mojang.blaze3d.audio.Channel;
-import com.redsmods.wavefront.OpenALEffectsHandler;
 import com.redsmods.wavefront.RaycastingHelper;
 import com.redsmods.wavefront.RedSoundInstance;
 import com.redsmods.wavefront.ReverbHelpers.LegacyReverb;
@@ -36,6 +35,9 @@ import static com.redsmods.wavefront.OpenALEffectsHandler.*;
 import static com.redsmods.wavefront.RaycastingHelper.*;
 import static org.lwjgl.openal.EXTEfx.*;
 
+//? if fabric {
+@dev.kikugie.fletching_table.annotation.MixinEnvironment(type = dev.kikugie.fletching_table.annotation.MixinEnvironment.Env.CLIENT)
+//?}
 @Mixin(value = SoundEngine.class, priority = 9001) // its over 9000!!!!
 public abstract class SoundSystemMixin {
 
@@ -60,7 +62,7 @@ public abstract class SoundSystemMixin {
             fxHandler.initializeReverb();
         }
 
-        if (isSoundBlacklisted(sound.toString())) return; // skip if in the overall blacklist
+        if (isSoundBlacklisted(sound)) return; // skip if in the overall blacklist
 
         if (!fxHandler.efxInitialized) return; // Skip if initialization failed
 
@@ -321,16 +323,6 @@ public abstract class SoundSystemMixin {
         }
     }
 
-    private static void debugSourceCount() {
-        int sourcesInUse = 0;
-        for (int i = 1; i < 1000; i++) { // Check first 1000 IDs
-            if (AL10.alIsSource(i)) {
-                sourcesInUse++;
-            }
-        }
-        System.out.println("Sources currently in use: " + sourcesInUse);
-    }
-
     @Inject(method = "destroy()V", at = @At("HEAD"))
     private void onAudioEngineStop(CallbackInfo ci) {
         wavefront.mc.SoundMeasures.save();
@@ -381,19 +373,20 @@ public abstract class SoundSystemMixin {
         wavefront.mc.Platform.reportStartUp();
     }
 
-    private boolean isSoundBlacklisted(String soundName) {
+    private boolean isSoundBlacklisted(SoundInstance sound) {
+        List<String> blacklist = Config.getInstance().soundBlacklist;
+        if (blacklist == null || blacklist.isEmpty() || sound == null) {
+            return false; // (the usual case: nothing to compare, so the sound's name is not even built)
+        }
+        String soundName = sound.toString();
         if (soundName == null || soundName.isEmpty()) {
             return false;
         }
-
-        List<String> blacklist = Config.getInstance().soundBlacklist;
-        if (blacklist == null || blacklist.isEmpty()) {
-            return false;
+        String lower = soundName.toLowerCase();
+        for (String entry : blacklist) {
+            // Check if any blacklist entry is contained in the sound name
+            if (entry != null && !entry.trim().isEmpty() && lower.contains(entry.toLowerCase().trim())) return true;
         }
-
-        // Check if any blacklist entry is contained in the sound name
-        return blacklist.stream()
-                .filter(entry -> entry != null && !entry.trim().isEmpty()) // filter out null/empty entries
-                .anyMatch(entry -> soundName.toLowerCase().contains(entry.toLowerCase().trim()));
+        return false;
     }
 }

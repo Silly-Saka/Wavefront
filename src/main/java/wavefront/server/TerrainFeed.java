@@ -44,6 +44,31 @@ public final class TerrainFeed {
     private static final class Fed {
         String level;
         final Map<Long, Long> sent = new HashMap<>();
+        /** Where in the rings to carry on looking. */
+        int next;
+    }
+
+    /** How many chunks are looked at for one player each second (the whole of 32 chunks' range takes 5 seconds). */
+    private static final int LOOKED_AT_PER_SECOND = 900;
+    private static int[] offsets;
+
+    /** Every chunk offset out to the largest range, nearest ring first, as x and z in turn. */
+    private static int[] offsets() {
+        if (offsets != null) return offsets;
+        int most = ServerSettings.MOST_TERRAIN_RANGE;
+        int[] out = new int[2 * ((2 * most + 1) * (2 * most + 1) - (2 * SKIP_NEAR + 1) * (2 * SKIP_NEAR + 1))];
+        int n = 0;
+        for (int r = SKIP_NEAR + 1; r <= most; r++) {
+            for (int i = -r; i <= r; i++) {
+                out[n++] = i; out[n++] = -r;
+                out[n++] = i; out[n++] = r;
+                if (i != -r && i != r) {
+                    out[n++] = -r; out[n++] = i;
+                    out[n++] = r; out[n++] = i;
+                }
+            }
+        }
+        return offsets = out;
     }
 
     /** Once a second, on the server thread. */
@@ -72,45 +97,46 @@ public final class TerrainFeed {
         if (!dimension.equals(fed.level)) {
             fed.level = dimension;
             fed.sent.clear();
+            fed.next = 0;
         }
         int atX = player.getBlockX() >> 4, atZ = player.getBlockZ() >> 4;
+        Object source = level.getChunkSource(); // (always a ServerChunkCache; via Object so every Java version accepts the check)
+        if (!(source instanceof net.minecraft.server.level.ServerChunkCache cache)) return;
         StringBuilder out = new StringBuilder();
         int inMessage = 0, sentNow = 0;
-        // Ring by ring outwards, so the nearest hills arrive first.
-        for (int r = SKIP_NEAR + 1; r <= range && sentNow < CHUNKS_PER_SECOND; r++) {
-            for (int i = -r; i <= r && sentNow < CHUNKS_PER_SECOND; i++) {
-                for (int side = 0; side < 4 && sentNow < CHUNKS_PER_SECOND; side++) {
-                    int cx, cz;
-                    switch (side) {
-                        case 0 -> { cx = atX + i; cz = atZ - r; }
-                        case 1 -> { cx = atX + i; cz = atZ + r; }
-                        case 2 -> { if (i == -r || i == r) continue; cx = atX - r; cz = atZ + i; }
-                        default -> { if (i == -r || i == r) continue; cx = atX + r; cz = atZ + i; }
-                    }
-                    long key = ((long) cx << 32) ^ (cz & 0xffffffffL);
-                    Long last = fed.sent.get(key);
-                    if (last != null && now - last < RESEND_MILLIS) continue;
-                    LevelChunk chunk = level.getChunkSource() instanceof net.minecraft.server.level.ServerChunkCache cache
-                            ? cache.getChunkNow(cx, cz) : null;
-                    if (chunk == null) continue;
-                    fed.sent.put(key, now);
-                    if (inMessage > 0) out.append(';');
-                    out.append(Integer.toString(cx, 36)).append(',').append(Integer.toString(cz, 36)).append(',');
-                    for (int lz = 0; lz < 16; lz += 4) {
-                        for (int lx = 0; lx < 16; lx += 4) {
-                            int h = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx + 2, lz + 2) + 1;
-                            int v = Math.max(0, Math.min(4095, h + 2048));
-                            out.append(DIGITS.charAt(v >> 6)).append(DIGITS.charAt(v & 63));
-                        }
-                    }
-                    inMessage++;
-                    sentNow++;
-                    if (inMessage >= CHUNKS_PER_MESSAGE) {
-                        send(player, dimension, out);
-                        out.setLength(0);
-                        inMessage = 0;
-                    }
+        // Ring by ring outwards, so the nearest hills arrive first; and only so many chunks looked
+        // at each second, carrying on next second from where this one stopped. (Looking at every
+        // chunk in range every second was 4,000 look-ups a player at 32 chunks, nearly all of them
+        // for chunks already sent or not loaded.)
+        int[] offsets = offsets();
+        int inRange = (2 * range + 1) * (2 * range + 1) - (2 * SKIP_NEAR + 1) * (2 * SKIP_NEAR + 1);
+        inRange = Math.min(inRange, offsets.length / 2);
+        if (fed.next >= inRange) fed.next = 0;
+        for (int looked = 0; looked < Math.min(LOOKED_AT_PER_SECOND, inRange) && sentNow < CHUNKS_PER_SECOND; looked++) {
+            int at = fed.next;
+            fed.next = at + 1 >= inRange ? 0 : at + 1;
+            int cx = atX + offsets[at * 2], cz = atZ + offsets[at * 2 + 1];
+            long key = ((long) cx << 32) ^ (cz & 0xffffffffL);
+            Long last = fed.sent.get(key);
+            if (last != null && now - last < RESEND_MILLIS) continue;
+            LevelChunk chunk = cache.getChunkNow(cx, cz);
+            if (chunk == null) continue;
+            fed.sent.put(key, now);
+            if (inMessage > 0) out.append(';');
+            out.append(Integer.toString(cx, 36)).append(',').append(Integer.toString(cz, 36)).append(',');
+            for (int lz = 0; lz < 16; lz += 4) {
+                for (int lx = 0; lx < 16; lx += 4) {
+                    int h = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx + 2, lz + 2) + 1;
+                    int v = Math.max(0, Math.min(4095, h + 2048));
+                    out.append(DIGITS.charAt(v >> 6)).append(DIGITS.charAt(v & 63));
                 }
+            }
+            inMessage++;
+            sentNow++;
+            if (inMessage >= CHUNKS_PER_MESSAGE) {
+                send(player, dimension, out);
+                out.setLength(0);
+                inMessage = 0;
             }
         }
         if (inMessage > 0) send(player, dimension, out);

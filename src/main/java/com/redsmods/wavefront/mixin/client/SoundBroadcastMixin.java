@@ -20,7 +20,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * (wavefront.server.ServerCalculations). With vanillaPlayers on, it sends sounds itself, so that
  * players without Wavefront can be sent the worked-out sound instead.
  */
-// Listed by hand under "mixins" (both sides) in both hook lists, not under "client".
+// For both sides, where the other hooks are for the player's game only. On Fabric the list of hooks is
+// made from these marks when the mod is built; on NeoForge and Forge it is written by hand.
+//? if fabric {
+@dev.kikugie.fletching_table.annotation.MixinEnvironment(type = dev.kikugie.fletching_table.annotation.MixinEnvironment.Env.MAIN)
+//?}
 @Mixin(PlayerList.class)
 public abstract class SoundBroadcastMixin {
     @Shadow @Final private MinecraftServer server;

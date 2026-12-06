@@ -5,6 +5,9 @@ import net.minecraft.client.sounds.ChannelAccess;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
+//? if fabric {
+@dev.kikugie.fletching_table.annotation.MixinEnvironment(type = dev.kikugie.fletching_table.annotation.MixinEnvironment.Env.CLIENT)
+//?}
 @Mixin(ChannelAccess.ChannelHandle.class)
 public interface SourceManagerAccessor {
     /**

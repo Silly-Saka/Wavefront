@@ -5,9 +5,7 @@ import com.redsmods.wavefront.config.Config;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -45,7 +43,6 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -158,16 +155,6 @@ public final class AcousticSolver {
                 WavefrontMod.DEBUG_LOGGER.error("Could not load the acoustic database; physics mode is off", e);
             }
             return database;
-        }
-    }
-
-    /** Forgets the loaded database so the next sound reloads it (after the user edits the file). */
-    public static void reloadDatabase() {
-        synchronized (AcousticSolver.class) {
-            database = null;
-            databaseFailed = false;
-            blockInfo.clear();
-            Weathering.clear();
         }
     }
 
@@ -897,7 +884,7 @@ public final class AcousticSolver {
         private final net.minecraft.world.entity.Entity player;
         private final AcousticDatabase db;
         private final OwnBlock sourceCell;
-        private final Map<Long, Byte> cells = new HashMap<>();
+        private final wavefront.acoustics.LongMaps.ToByte cells = new wavefront.acoustics.LongMaps.ToByte(512);
         private final BlockPos.MutableBlockPos scratch = new BlockPos.MutableBlockPos();
 
         WorldView(Level level, net.minecraft.world.entity.Entity player, AcousticDatabase db, OwnBlock sourceCell) {
@@ -909,8 +896,8 @@ public final class AcousticSolver {
 
         private byte classify(int x, int y, int z) {
             long key = BlockPos.asLong(x, y, z);
-            Byte known = cells.get(key);
-            if (known != null) return known;
+            int known = cells.get(key);
+            if (known >= 0) return (byte) known;
             scratch.set(x, y, z);
             BlockState state = level.getBlockState(scratch);
             byte result;

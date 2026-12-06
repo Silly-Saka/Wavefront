@@ -1,9 +1,6 @@
 package wavefront.acoustics;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.PriorityQueue;
 
 /**
@@ -166,7 +163,7 @@ public final class StructureBorne {
             if (struck == null) return null;
         }
 
-        Map<Long, Node> seen = new HashMap<>();
+        LongMaps.ToObject<Node> seen = new LongMaps.ToObject<>(1024);
         PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.loss, b.loss));
         Node start = new Node(sx, sy, sz, struck, null, 0, 0);
         seen.put(key(sx, sy, sz), start);
@@ -174,7 +171,7 @@ public final class StructureBorne {
 
         // The surfaces reached: solid blocks with air on one side. Only the best one is kept for each
         // patch of 4 x 4 x 4 blocks and each facing, since neighbours are in view of the same places.
-        Map<Long, Object[]> patches = new HashMap<>();
+        LongMaps.ToObject<Object[]> patches = new LongMaps.ToObject<>(64);
         int looked = 0;
         while (!open.isEmpty() && looked < maxNodes) {
             Node node = open.poll();
@@ -213,7 +210,7 @@ public final class StructureBorne {
         }
         if (patches.isEmpty()) return null;
 
-        List<Object[]> surfaces = new ArrayList<>(patches.values());
+        List<Object[]> surfaces = patches.values();
         surfaces.sort((a, b) -> Double.compare((Double) a[0], (Double) b[0]));
         for (int i = 0; i < Math.min(MAX_SIGHT_CHECKS, surfaces.size()); i++) {
             Object[] surface = surfaces.get(i);

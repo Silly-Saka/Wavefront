@@ -77,6 +77,8 @@ public final class FarTerrain {
     public static Ridge.Crossing crossing(Level level, Vec3 listener, Vec3 source) {
         if (level == null) return null;
         Ground g = source(); // Distant Horizons, or null; a server running Wavefront may send heights too
+        boolean fromServer = ServerTerrain.readyFor(level);
+        if (g == null && !fromServer) return null; // nothing knows the far ground: the usual case, so stop before looking along the line
         double dx = source.x - listener.x, dz = source.z - listener.z;
         double length = Math.sqrt(dx * dx + dz * dz);
         if (length < 2 * END_SKIP + CELL) return null;
@@ -100,7 +102,7 @@ public final class FarTerrain {
             int x = (int) Math.floor(listener.x + dx * t / length);
             int z = (int) Math.floor(listener.z + dz * t / length);
             if (level.getChunkSource().hasChunk(x >> 4, z >> 4)) continue; // loaded: traced block by block
-            double h = ServerTerrain.heightAt(level, x, z);
+            double h = fromServer ? ServerTerrain.heightAt(x, z) : Double.NaN;
             if (Double.isNaN(h) && g != null) h = height(level, g, x, z, waitUntil);
             if (Double.isNaN(h)) continue;
             along[used] = t;

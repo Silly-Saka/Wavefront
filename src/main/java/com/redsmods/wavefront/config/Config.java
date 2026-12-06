@@ -5,9 +5,7 @@ import com.redsmods.wavefront.config.Tags.*;
 import com.redsmods.wavefront.config.Tags.Boolean;
 import wavefront.config.SettingsFile;
 
-import java.io.Serial;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public class Config {

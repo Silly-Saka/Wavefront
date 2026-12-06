@@ -4,6 +4,9 @@ import com.mojang.blaze3d.audio.Channel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
+//? if fabric {
+@dev.kikugie.fletching_table.annotation.MixinEnvironment(type = dev.kikugie.fletching_table.annotation.MixinEnvironment.Env.CLIENT)
+//?}
 @Mixin(Channel.class)
 public interface SourceAccessor {
     /**

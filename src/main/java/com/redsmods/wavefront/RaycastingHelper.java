@@ -2,7 +2,6 @@ package com.redsmods.wavefront;
 
 import com.redsmods.wavefront.ReverbHelpers.EnhancedReverbData;
 import com.redsmods.wavefront.ReverbHelpers.ReverbSurfaceData;
-import com.redsmods.wavefront.ReverbHelpers.RoomVolumeData;
 import com.redsmods.wavefront.config.Config;
 import com.redsmods.wavefront.config.DebugType;
 import com.redsmods.wavefront.config.RedsAttenuationType;
@@ -88,10 +87,8 @@ public class RaycastingHelper {
     private static final AtomicInteger outdoorLeakDenom = new AtomicInteger(0);
     private static final AtomicInteger totalRaysHitSurface = new AtomicInteger(0);
     private static final ConcurrentHashMap<String, ReverbSurfaceData> surfaceMaterials = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<Vec3, RoomVolumeData> roomVolumeCache = new ConcurrentHashMap<>();
     private static final AtomicInteger totalSurfaceArea = new AtomicInteger(0);
     private static final AtomicReference<Double> averageAbsorption = new AtomicReference<>(0.0);
-    private static final AtomicReference<Double> roomVolume = new AtomicReference<>(0.0);
     private static final AtomicReference<Double> surfaceToVolumeRatio = new AtomicReference<>(0.0);
     private static final AtomicReference<Double> earlyReflectionStrength = new AtomicReference<>(0.0);
     private static final AtomicReference<Double> lateReflectionStrength = new AtomicReference<>(0.0);
@@ -180,7 +177,7 @@ public class RaycastingHelper {
                 rayDirections = RaycastingHelper.generateRayDirections();
             lastRaysCast = Config.getInstance().rays();
 
-            if (processAndPlayAveragedSounds(world,player,playerEyePos,new ArrayList<>(Arrays.asList(rayDirections)), maxTotalDistance,client) == -1)
+            if (processAndPlayAveragedSounds(world,player,playerEyePos,Arrays.asList(rayDirections), maxTotalDistance,client) == -1)
                 return;
 
             rayHitsByEntity.clear(); // clear list after every call
@@ -995,6 +992,8 @@ public class RaycastingHelper {
         totalSurfaceArea.set(0);
         averageAbsorption.set(0.0);
 
+        if (Config.getInstance().wavePhysics) registerSoundsForRound(sq, pTQ);
+
         // Divide rays into chunks for parallel processing
         int raysPerChunk = Math.max(1, rayDirections.size() / THREAD_POOL_SIZE);
         List<List<Vec3>> rayChunks = new ArrayList<>();
@@ -1016,6 +1015,21 @@ public class RaycastingHelper {
             rayTasks.add(task);
         }
         return rayTasks;
+    }
+
+    /**
+     * Wavefront: lists the sounds this round is to look at again: those waiting and those playing.
+     * Once a round. (Every ray used to do this, so a round of 2000 rays with 100 sounds playing
+     * built and looked up 200,000 entries to end with the same 100.)
+     */
+    private static void registerSoundsForRound(Queue<SoundData> waiting, Queue<RedPermeatedSoundInstance> playing) {
+        for (SoundData sound : waiting) {
+            redRaysToTarget.computeIfAbsent(sound, k -> new CopyOnWriteArrayList<>());
+        }
+        for (RedPermeatedSoundInstance sound : playing) {
+            SoundData data = new TickableSoundData(sound, sound.getOriginalPosition(), sound.getSound().toString());
+            redRaysToTarget.computeIfAbsent(data, k -> new CopyOnWriteArrayList<>());
+        }
     }
 
     public static void castBouncingRay(Level world, Player player, Vec3 startPos, Vec3 direction,
@@ -1359,19 +1373,10 @@ public class RaycastingHelper {
 
     private static void castRedRay(Level world, Player player, Vec3 currentPos, Queue<SoundData> sQ,  Queue<RedTickableInstance> tQ, Queue<RedPermeatedSoundInstance> pTQ,
                                    double currentDistance, Vec3 initialDirection, int bounces) {
-        if (Config.getInstance().wavePhysics) {
-            // Wavefront mode: each sound is solved once in playMuffled (walls + bending round edges),
-            // so the rays only need to register which sounds are waiting. They still drive the reverb.
-            if (bounces != -1) return; // registering once per ray is enough
-            for (SoundData soundEntity : sQ) {
-                redRaysToTarget.computeIfAbsent(soundEntity, k -> new CopyOnWriteArrayList<>());
-            }
-            for (RedPermeatedSoundInstance soundEntity : pTQ) {
-                SoundData data = new TickableSoundData(soundEntity, soundEntity.getOriginalPosition(), soundEntity.getSound().toString());
-                redRaysToTarget.computeIfAbsent(data, k -> new CopyOnWriteArrayList<>());
-            }
-            return;
-        }
+        // Wavefront mode: each sound is solved once in playMuffled (walls + bending round edges), and
+        // the sounds to look at were listed when the round began (registerSoundsForRound). The rays
+        // only drive the reverb.
+        if (Config.getInstance().wavePhysics) return;
         for (SoundData soundEntity : sQ) {
 //            rayHitsByEntity.computeIfAbsent(soundEntity, k -> new CopyOnWriteArrayList<>()); // make sure all sounds are proc'd even if they aren't audible at first (makes discs work lmao)
             redRaysToTarget.computeIfAbsent(soundEntity, k -> new CopyOnWriteArrayList<>());

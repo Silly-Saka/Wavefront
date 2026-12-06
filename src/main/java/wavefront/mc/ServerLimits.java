@@ -73,14 +73,20 @@ public final class ServerLimits {
         });
     }
 
-    /** Forgets what an earlier server said, once the player is somewhere else. */
-    private static void sameConnection() {
+    /**
+     * Forgets what an earlier server said, once the player is somewhere else: the limits here,
+     * the far ground it sent (ServerTerrain) and its worked-out sounds (ServerSolves). The one
+     * place that watches for the connection changing.
+     */
+    static void sameConnection() {
         Object now = Minecraft.getInstance().getConnection();
         if (now != connection) {
             connection = now;
             dots = Float.MAX_VALUE;
             paths = false;
             heard = false;
+            ServerTerrain.forget();
+            ServerSolves.forget();
         }
     }
 

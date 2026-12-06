@@ -18,13 +18,12 @@ public final class ServerTerrain {
     /** Heights by 4-block cell. */
     private static final Map<Long, Short> heights = new ConcurrentHashMap<>();
     private static volatile String dimension;
-    private static volatile Object connection;
     /** Kept within reason: a long trip across a big server would otherwise keep every chunk passed. */
     private static final int MOST_CELLS = 1_500_000;
 
     /** One message from the server: the dimension, then chunks as "x,z,heights" separated by ";". */
     static void accept(String forDimension, String chunks) {
-        sameConnection();
+        ServerLimits.sameConnection();
         if (!forDimension.equals(dimension)) {
             heights.clear();
             dimension = forDimension;
@@ -44,11 +43,18 @@ public final class ServerTerrain {
         }
     }
 
-    /** The ground height at x, z, or NaN if the server has not sent it. */
-    static double heightAt(Level level, int x, int z) {
-        if (heights.isEmpty()) return Double.NaN;
-        sameConnection();
-        if (level == null || !String.valueOf(level.dimension()).equals(dimension)) return Double.NaN;
+    /**
+     * Whether the server has sent ground for this level. Asked once for a line of samples, so
+     * the level's name is not built again for each of them.
+     */
+    static boolean readyFor(Level level) {
+        if (heights.isEmpty() || level == null) return false;
+        ServerLimits.sameConnection();
+        return String.valueOf(level.dimension()).equals(dimension);
+    }
+
+    /** The ground height at x, z, or NaN if the server has not sent it. Only after {@link #readyFor} said yes. */
+    static double heightAt(int x, int z) {
         Short h = heights.get(key(Math.floorDiv(x, 4), Math.floorDiv(z, 4)));
         return h == null ? Double.NaN : h;
     }
@@ -57,12 +63,9 @@ public final class ServerTerrain {
         return ((long) cellX << 32) ^ (cellZ & 0xffffffffL);
     }
 
-    private static void sameConnection() {
-        Object now = net.minecraft.client.Minecraft.getInstance().getConnection();
-        if (now != connection) {
-            connection = now;
-            heights.clear();
-            dimension = null;
-        }
+    /** The player has left that server (called by ServerLimits). */
+    static void forget() {
+        heights.clear();
+        dimension = null;
     }
 }

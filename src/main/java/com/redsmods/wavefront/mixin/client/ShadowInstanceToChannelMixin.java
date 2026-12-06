@@ -1,6 +1,5 @@
 package com.redsmods.wavefront.mixin.client;
 
-import com.redsmods.wavefront.storageclasses.SoundData;
 import lombok.experimental.Delegate;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
@@ -17,6 +16,9 @@ import java.util.Set;
 
 import static com.redsmods.wavefront.RaycastingHelper.*;
 
+//? if fabric {
+@dev.kikugie.fletching_table.annotation.MixinEnvironment(type = dev.kikugie.fletching_table.annotation.MixinEnvironment.Env.CLIENT)
+//?}
 @Mixin(value = SoundEngine.class, priority = 9002)
 public abstract class ShadowInstanceToChannelMixin {
 

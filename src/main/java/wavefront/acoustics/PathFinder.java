@@ -1,12 +1,8 @@
 package wavefront.acoustics;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.PriorityQueue;
-import java.util.Set;
 
 /**
  * Finds the routes sound can take through air from a source to the listener when the
@@ -99,7 +95,7 @@ public final class PathFinder {
      */
     public List<Route> findRoutes(double[] source, double[] listener, int maxRoutes, int margin) {
         List<Route> routes = new ArrayList<>();
-        Set<Long> blocked = new HashSet<>();
+        LongMaps.Set blocked = new LongMaps.Set(64);
         long startCell = cellOf(source), goalCell = cellOf(listener);
 
         for (int attempt = 0; attempt < maxRoutes; attempt++) {
@@ -167,11 +163,12 @@ public final class PathFinder {
 
         @Override
         public int compareTo(Node o) {
+            // Of two equally promising cells, the one further along first: it reaches the goal sooner.
             return Double.compare(f, o.f);
         }
     }
 
-    private List<long[]> search(double[] source, double[] listener, Set<Long> blocked, int margin, int nodeBudget) {
+    private List<long[]> search(double[] source, double[] listener, LongMaps.Set blocked, int margin, int nodeBudget) {
         int sx = floor(source[0]), sy = floor(source[1]), sz = floor(source[2]);
         int gx = floor(listener[0]), gy = floor(listener[1]), gz = floor(listener[2]);
         int minX = Math.min(sx, gx) - margin, maxX = Math.max(sx, gx) + margin;
@@ -180,7 +177,8 @@ public final class PathFinder {
         long startKey = key(sx, sy, sz), goalKey = key(gx, gy, gz);
 
         PriorityQueue<Node> open = new PriorityQueue<>();
-        Map<Long, Double> best = new HashMap<>();
+        LongMaps.ToDouble best = new LongMaps.ToDouble(1024);
+        boolean anyBlocked = !blocked.isEmpty();
         open.add(new Node(sx, sy, sz, 0, heuristic(sx, sy, sz, gx, gy, gz), null));
         best.put(startKey, 0.0);
         int expanded = 0;
@@ -188,7 +186,7 @@ public final class PathFinder {
         while (!open.isEmpty()) {
             Node cur = open.poll();
             long curKey = key(cur.x, cur.y, cur.z);
-            if (cur.g > best.getOrDefault(curKey, Double.MAX_VALUE) + 1e-9) continue; // stale entry
+            if (cur.g > best.get(curKey, Double.MAX_VALUE) + 1e-9) continue; // stale entry
             if (curKey == goalKey) {
                 List<long[]> path = new ArrayList<>();
                 for (Node n = cur; n != null; n = n.parent) path.add(0, new long[]{n.x, n.y, n.z});
@@ -203,14 +201,14 @@ public final class PathFinder {
                 long nKey = key(nx, ny, nz);
                 boolean endpoint = nKey == goalKey || nKey == startKey;
                 if (!endpoint) {
-                    if (blocked.contains(nKey)) continue;
+                    if (anyBlocked && blocked.contains(nKey)) continue;
                     if (!world.isOpen(nx, ny, nz)) continue;
                 }
                 if (!stepAllowed(cur.x, cur.y, cur.z, s, curKey == startKey || curKey == goalKey, endpoint)) continue;
 
                 double g = cur.g + (s[0] != 0 && s[1] != 0 || s[0] != 0 && s[2] != 0 || s[1] != 0 && s[2] != 0
-                        ? 1.41421356 : 1.0);
-                if (g >= best.getOrDefault(nKey, Double.MAX_VALUE) - 1e-9) continue;
+                        ? DIAGONAL : 1.0);
+                if (g >= best.get(nKey, Double.MAX_VALUE) - 1e-9) continue;
                 best.put(nKey, g);
                 open.add(new Node(nx, ny, nz, g, g + heuristic(nx, ny, nz, gx, gy, gz), cur));
             }
@@ -224,15 +222,18 @@ public final class PathFinder {
         boolean simple = (fromEndpoint || world.isEmpty(x, y, z)) && (toEndpoint || world.isEmpty(nx, ny, nz));
         int moved = Math.abs(s[0]) + Math.abs(s[1]) + Math.abs(s[2]);
         if (moved == 2) {
-            // The two cells the diagonal brushes past.
-            int[][] between = new int[2][];
-            int i = 0;
-            if (s[0] != 0) between[i++] = new int[]{x + s[0], y, z};
-            if (s[1] != 0) between[i++] = new int[]{x, y + s[1], z};
-            if (s[2] != 0) between[i] = new int[]{x, y, z + s[2]};
-            for (int[] c : between) {
-                if (!world.isOpen(c[0], c[1], c[2])) return false;
-                if (!world.isEmpty(c[0], c[1], c[2])) simple = false;
+            // The two cells the diagonal brushes past: one step along each of the two directions it moves in.
+            if (s[0] != 0) {
+                if (!world.isOpen(x + s[0], y, z)) return false;
+                if (!world.isEmpty(x + s[0], y, z)) simple = false;
+            }
+            if (s[1] != 0) {
+                if (!world.isOpen(x, y + s[1], z)) return false;
+                if (!world.isEmpty(x, y + s[1], z)) simple = false;
+            }
+            if (s[2] != 0) {
+                if (!world.isOpen(x, y, z + s[2])) return false;
+                if (!world.isEmpty(x, y, z + s[2])) simple = false;
             }
         }
         if (simple) return true;
@@ -241,6 +242,8 @@ public final class PathFinder {
         if (fromEndpoint || toEndpoint) return true;
         return world.segmentClear(x + 0.5, y + 0.5, z + 0.5, nx + 0.5, ny + 0.5, nz + 0.5);
     }
+
+    private static final double DIAGONAL = 1.41421356;
 
     private static double heuristic(int x, int y, int z, int gx, int gy, int gz) {
         double dx = x - gx, dy = y - gy, dz = z - gz;

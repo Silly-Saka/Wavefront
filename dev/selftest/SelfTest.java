@@ -425,6 +425,35 @@ public class SelfTest {
         check("rain spread over 4 blocks, 2 blocks to the side, is put well short of one ear", Panning.sideOf(-2, 0, 0, 4) < 0.5, String.format("(%.2f)", Panning.sideOf(-2, 0, 0, 4)));
         check("and 20 blocks off, nearly all the way", Panning.sideOf(-20, 0, 0, 4) > 0.95, "");
 
+        // ---------------- the searches' look-up tables
+        {
+            java.util.Random random = new java.util.Random(7);
+            java.util.Map<Long, Double> javaMap = new java.util.HashMap<>();
+            LongMaps.ToDouble numbers = new LongMaps.ToDouble(4);
+            LongMaps.ToByte small = new LongMaps.ToByte(4);
+            LongMaps.ToObject<String> things = new LongMaps.ToObject<>(4);
+            LongMaps.Set set = new LongMaps.Set(4);
+            boolean tablesSame = true, added = true;
+            for (int i = 0; i < 20000; i++) {
+                long key = ((long) (random.nextInt(60) - 30) << 38) | ((long) (random.nextInt(40) & 0xFFF) << 26) | (random.nextInt(60) - 30 & 0x3FFFFFF);
+                double value = random.nextDouble();
+                boolean isNew = !javaMap.containsKey(key);
+                javaMap.put(key, value);
+                numbers.put(key, value);
+                small.put(key, (byte) (i % 3));
+                things.put(key, "v" + value);
+                if (set.add(key) != isNew) added = false;
+            }
+            for (java.util.Map.Entry<Long, Double> e : javaMap.entrySet()) {
+                if (numbers.get(e.getKey(), -1) != e.getValue() || !set.contains(e.getKey()) || small.get(e.getKey()) < 0
+                        || !("v" + e.getValue()).equals(things.get(e.getKey()))) tablesSame = false;
+            }
+            check("look-up tables: 20000 puts read back the same as Java's own map", tablesSame && added, "");
+            check("look-up tables: " + javaMap.size() + " different cells, all listed once", things.values().size() == javaMap.size(), "(" + things.values().size() + ")");
+            check("look-up tables: a cell never put in is not found", numbers.get(123456789L, -1) == -1 && small.get(123456789L) == -1
+                    && things.get(123456789L) == null && !set.contains(123456789L), "");
+        }
+
         // ---------------- hills past the render distance
         {
             double[] at = new double[39], flat = new double[39], hill = new double[39], two = new double[39];

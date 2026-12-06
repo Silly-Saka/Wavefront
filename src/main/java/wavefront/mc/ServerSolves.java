@@ -31,24 +31,23 @@ public final class ServerSolves {
 
     private static volatile boolean offered;
     private static volatile Boolean told;
-    private static volatile Object connection;
 
     /** The server said whether it offers to work out sounds. */
     static void offered(boolean on) {
-        sameConnection();
+        ServerLimits.sameConnection();
         offered = on;
         tell();
     }
 
     /** Whether the server this player is on runs Wavefront and offers to work out sounds (for the settings screen). */
     public static boolean offeredHere() {
-        sameConnection();
+        ServerLimits.sameConnection();
         return offered;
     }
 
     /** One message of answers from the server. */
     static void accept(String entries) {
-        sameConnection();
+        ServerLimits.sameConnection();
         long now = System.nanoTime();
         synchronized (kept) {
             for (String one : entries.split(";")) {
@@ -102,15 +101,12 @@ public final class ServerSolves {
         });
     }
 
-    private static void sameConnection() {
-        Object now = Minecraft.getInstance().getConnection();
-        if (now != connection) {
-            connection = now;
-            offered = false;
-            told = null;
-            synchronized (kept) {
-                kept.clear();
-            }
+    /** The player has left that server (called by ServerLimits). */
+    static void forget() {
+        offered = false;
+        told = null;
+        synchronized (kept) {
+            kept.clear();
         }
     }
 }
