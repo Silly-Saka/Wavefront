@@ -3,6 +3,7 @@ name: Look inside Minecraft
 # A tool for porting, started by hand. For each version asked for it tries to compile the mod
 # and prints the mistakes, then prints what the named classes of the game look like in that
 # version (their methods and fields). That is how the differences between versions are found.
+# It also lists the blocks of that version that the acoustic material database does not name.
 on:
   workflow_dispatch:
     inputs:
@@ -72,6 +73,10 @@ jobs:
             echo "======== $C (with code)"
             javap -cp "$CP" -p -c "$C" 2>&1 || true
           done
+
+      - name: List the blocks the material database does not know
+        run: |
+          python3 dev/blocks/unknown_blocks.py "$(cat versions/${{ matrix.target }}/build/classpath.txt)" src/main/resources/assets/wavefront/acoustics/acoustic_materials.json || true
 
       - name: Try to compile the mod
         run: |
