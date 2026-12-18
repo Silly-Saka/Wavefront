@@ -115,7 +115,7 @@ jobs:
         run: |
           rm -f all/*-sources.jar
           ls -1 all
-          test "$(ls -1 all/*.jar | wc -l)" = "41"
+          test "$(ls -1 all/*.jar | wc -l)" = "44"
 
       - uses: actions/upload-artifact@v6
         with:
