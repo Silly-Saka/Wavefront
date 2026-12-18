@@ -65,6 +65,9 @@ jobs:
           }
           prepare || { echo "First try failed; trying again in a minute"; sleep 60; prepare; } || { echo "Second try failed; last try in three minutes"; sleep 180; prepare; }
           export LIBGL_ALWAYS_SOFTWARE=1
+          # From Minecraft 26.4 the game draws with Vulkan and turns down a graphics card that is
+          # really the processor, which is all there is here, unless it is told that is fine.
+          export JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true"
           # No sound card either: this tells the audio library to play into nothing, so the
           # game's sound engine still starts and the mod's audio set-up runs for real.
           export ALSOFT_DRIVERS=null
