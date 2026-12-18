@@ -10,6 +10,9 @@ on:
       targets:
         description: 'Only these, for example ["1.20.1-forge", "26.3-fabric"]. Empty means the usual spread.'
         default: ''
+      properties:
+        description: 'For a one-off check against other versions: settings to swap in, as key=value;key=value (for example mod.mc_version=26.4.1;deps.fabric_api_version=0.169.5)'
+        default: ''
   push:
     branches: [main]
     paths:
@@ -46,6 +49,20 @@ jobs:
             25
 
       - uses: gradle/actions/setup-gradle@v5
+
+      - name: Try other library versions, if asked
+        if: ${{ inputs.properties != '' }}
+        env:
+          PROPERTIES: ${{ inputs.properties }}
+        run: |
+          # For checking a jar's code against a newer release of the game or a loader without
+          # changing what is built: each key=value replaces that line of this version's settings.
+          F="versions/${{ matrix.target }}/gradle.properties"
+          for KV in $(echo "$PROPERTIES" | tr ';' ' '); do
+            sed -i "/^${KV%%=*}=/d" "$F"
+            echo "$KV" >> "$F"
+          done
+          cat "$F"
 
       - name: Start the server and talk to it
         run: |

@@ -11,6 +11,9 @@ on:
       targets:
         description: 'Only these, for example ["1.20.1-forge", "1.20.1-fabric"]. Empty means all of them.'
         default: ''
+      properties:
+        description: 'For a one-off check against other versions: settings to swap in, as key=value;key=value (for example mod.mc_version=26.4.1;deps.fabric_api_version=0.169.5)'
+        default: ''
   push:
     branches: [main]
 
@@ -44,6 +47,20 @@ jobs:
       - name: Install a virtual screen
         # No graphics card here, so drawing is done in software: Mesa for OpenGL, lavapipe for Vulkan.
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1
+
+      - name: Try other library versions, if asked
+        if: ${{ inputs.properties != '' }}
+        env:
+          PROPERTIES: ${{ inputs.properties }}
+        run: |
+          # For checking a jar's code against a newer release of the game or a loader without
+          # changing what is built: each key=value replaces that line of this version's settings.
+          F="versions/${{ matrix.target }}/gradle.properties"
+          for KV in $(echo "$PROPERTIES" | tr ';' ' '); do
+            sed -i "/^${KV%%=*}=/d" "$F"
+            echo "$KV" >> "$F"
+          done
+          cat "$F"
 
       - name: Launch the game for a few minutes
         run: |
