@@ -40,7 +40,7 @@ stonecutter {
 		fun wanted(name: String) = only == null || name == only || name == "26.1-fabric"
 
 		// Minecraft 26 and newer: the game's code comes with readable names.
-		for (version in listOf("26.1", "26.2", "26.3")) {
+		for (version in listOf("26.1", "26.2", "26.3", "26.4")) {
 			if (wanted("$version-fabric")) vers("$version-fabric", version)
 			// NeoForge and Forge are each built with their own tools, so each has its own build script.
 			if (wanted("$version-neoforge")) vers("$version-neoforge", version).buildscript = "build.neoforge.gradle.kts"
