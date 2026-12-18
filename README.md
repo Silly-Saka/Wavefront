@@ -97,7 +97,7 @@ Some calculations are approximations, and performance hasn't been thoroughly tes
 
 Only the 26.3 Fabric version has actually been played. The other forty-three JARs have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and finds its settings text. That test can't tell whether anything sounds right, and it never opens the settings screen.
 
-Where one JAR covers several Minecraft versions, the test runs on the newest of them. So the `1.21.8` JAR is tested on 1.21.8, not on 1.21.6 or 1.21.7.
+Where one JAR covers several Minecraft versions, the test runs on the newest of them. So the `1.21.8` JAR is tested on 1.21.8, not on 1.21.6 or 1.21.7. The `26.4` JAR is the other way round: it is built and tested on 26.4, the oldest it covers, because a NeoForge JAR built on 26.4.1 would refuse to load on 26.4. Its code was also built and started once on 26.4.1, on all three loaders, as a client and as a server.
 
 Two cases could not be tested at all, because the game would not start on the test machine there even without the mod: Forge on Minecraft 1.20 (as opposed to 1.20.1), and NeoForge on 1.20.1. The `1.20.1` Forge JAR is built to run on both, but nothing has confirmed it.
 
