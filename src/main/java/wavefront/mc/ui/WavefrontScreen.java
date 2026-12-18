@@ -466,10 +466,17 @@ public class WavefrontScreen extends Screen {
 
     // The game draws a screen in two steps: the backdrop, then the buttons. The row panels have to
     // go between the two, and the labels after both. Where that "between" is moved in Minecraft
-    // 1.20.2 and again in 1.21.6, and the drawing calls were renamed in 26.1, hence the four
-    // versions below.
+    // 1.20.2 and again in 1.21.6, the drawing calls were renamed in 26.1, and from 26.4 the mouse
+    // position comes with the drawing surface, hence the five versions below.
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override
+    public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+        drawUnder(new Gfx(graphics));
+        super.extractRenderState(graphics);
+        drawOver(new Gfx(graphics), graphics.mouseX(), graphics.mouseY());
+    }
+    *///?} else if >=26.1 {
     @Override
     public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         drawUnder(new Gfx(graphics));
@@ -557,6 +564,24 @@ public class WavefrontScreen extends Screen {
         drawTip(g, mouseX, mouseY);
     }
 
+    /** Whether a button is being shown. (Minecraft 26.4 closed off the plain field.) */
+    private static boolean shown(AbstractWidget w) {
+        //? if >=26.4 {
+        /*return w.isVisible();
+        *///?} else {
+        return w.visible;
+        //?}
+    }
+
+    /** The words of a piece of text, without its styling. */
+    private static String plain(net.minecraft.network.chat.FormattedText text) {
+        //? if >=26.4 {
+        /*return text.getString(net.minecraft.network.chat.FormattedText.DEFAULT_MAX_ITERATION);
+        *///?} else {
+        return text.getString();
+        //?}
+    }
+
     /**
      * Draws the description of the control under the mouse (or, when the keyboard is being used,
      * of the control that has the focus). The box is made as narrow as it can be while still
@@ -567,13 +592,13 @@ public class WavefrontScreen extends Screen {
         AbstractWidget at = null;
         boolean byKeyboard = false;
         for (AbstractWidget w : tips.keySet()) {
-            if (w.visible && mouseX >= w.getX() && mouseX < w.getX() + w.getWidth() && mouseY >= w.getY() && mouseY < w.getY() + w.getHeight()
+            if (shown(w) && mouseX >= w.getX() && mouseX < w.getX() + w.getWidth() && mouseY >= w.getY() && mouseY < w.getY() + w.getHeight()
                     && this.children().contains(w)) {
                 at = w;
                 break;
             }
         }
-        if (at == null && this.getFocused() instanceof AbstractWidget focused && tips.containsKey(focused) && focused.visible
+        if (at == null && this.getFocused() instanceof AbstractWidget focused && tips.containsKey(focused) && shown(focused)
                 && this.minecraft.getLastInputType().isKeyboard()) {
             at = focused;
             byKeyboard = true;
@@ -587,7 +612,7 @@ public class WavefrontScreen extends Screen {
         for (int tryWidth : TIP_WIDTHS) {
             int w = Math.min(tryWidth, widest);
             lines = new ArrayList<>();
-            for (net.minecraft.network.chat.FormattedText part : this.font.getSplitter().splitLines(text, w, net.minecraft.network.chat.Style.EMPTY)) lines.add(part.getString());
+            for (net.minecraft.network.chat.FormattedText part : this.font.getSplitter().splitLines(text, w, net.minecraft.network.chat.Style.EMPTY)) lines.add(plain(part));
             if (lines.size() * line <= tallest || w == widest) break;
         }
         int shown = Math.min(lines.size(), tallest / line);

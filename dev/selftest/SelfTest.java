@@ -74,7 +74,7 @@ public class SelfTest {
 
         // ---------------- database
         check("database loads 41 materials", db.materialNames().size() == 41, "(" + db.materialNames().size() + ")");
-        check("database maps 1158 blocks", db.blockCount() == 1158, "(" + db.blockCount() + ")");
+        check("database maps 1298 blocks", db.blockCount() == 1298, "(" + db.blockCount() + ")");
         AcousticMaterial stone = db.material("dense_stone"), wool = db.material("wool"),
                 planks = db.material("wood_planks"), glass = db.material("glass"), iron = db.material("iron");
         near("stone, 1 block, 125 Hz", stone.gameLoss1m(1), 33.9, 0.1);

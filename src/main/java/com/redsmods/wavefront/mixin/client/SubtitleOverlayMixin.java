@@ -26,7 +26,13 @@ import wavefront.mc.Subtitles;
 public abstract class SubtitleOverlayMixin {
     // When a subtitle is about to be added: it may be held back, changed or dropped. From
     // Minecraft 1.20.3 on the game also says how far the sound carries.
-    //? if >=1.20.3 {
+    // From 26.4 one more thing comes with it, which is passed along unchanged.
+    //? if >=26.4 {
+    /*@Inject(method = "onPlaySound", at = @At("HEAD"), cancellable = true, require = 0)
+    private void wavefront$subtitleArrives(SoundInstance sound, WeighedSoundEvents soundSet, float range, boolean flag, CallbackInfo ci) {
+        if (Subtitles.intercept((SoundEventListener) (Object) this, sound, soundSet, range, flag)) ci.cancel();
+    }
+    *///?} else if >=1.20.3 {
     @Inject(method = "onPlaySound", at = @At("HEAD"), cancellable = true, require = 0)
     private void wavefront$subtitleArrives(SoundInstance sound, WeighedSoundEvents soundSet, float range, CallbackInfo ci) {
         if (Subtitles.intercept((SoundEventListener) (Object) this, sound, soundSet, range)) ci.cancel();

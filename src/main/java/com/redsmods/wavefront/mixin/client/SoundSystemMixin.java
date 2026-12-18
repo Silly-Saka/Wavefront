@@ -78,10 +78,13 @@ public abstract class SoundSystemMixin {
         }
 
         try {
-            //? if >=26.3 {
-            /*WeighedSoundEvents weightedSoundSet = sound.getOrResolve(soundManager); // load pitches and whatnot into the sound data
-             *///?} else {
-            WeighedSoundEvents weightedSoundSet = sound.resolve(soundManager); // load pitches and whatnot into the sound data
+            // Load pitches and whatnot into the sound data. (The game renamed this in 26.3 and again in 26.4.)
+            //? if >=26.4 {
+            /*sound.resolveAndSelectSound(soundManager);
+            *///?} else if >=26.3 {
+            /*sound.getOrResolve(soundManager);
+            *///?} else {
+            sound.resolve(soundManager);
             //?}
             // A "relative" sound is placed around the listener's head rather than somewhere in the
             // world (menu clicks, music), so there is nothing for sound physics to work out for it.

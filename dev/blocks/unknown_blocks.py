@@ -23,9 +23,12 @@ for jar in classpath.split(":"):
     except (OSError, zipfile.BadZipFile):
         pass
 
+# These have a blockstates file (for their model) but are not blocks: item frames are entities.
+NOT_BLOCKS = {"minecraft:item_frame", "minecraft:glow_item_frame"}
+
 with open(database, encoding="utf-8") as f:
     db = json.load(f)
-known = set(db["block_mapping"]) | set(db.get("unmapped_non_physical", []))
+known = set(db["block_mapping"]) | set(db.get("unmapped_non_physical", [])) | NOT_BLOCKS
 unknown = sorted(blocks - known)
 gone = sorted(k for k in db["block_mapping"] if k.startswith("minecraft:") and k not in blocks)
 

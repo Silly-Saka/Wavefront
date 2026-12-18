@@ -72,6 +72,8 @@ public final class Subtitles {
     private static final class Known {
         final WeighedSoundEvents set;
         final float range;
+        /** Minecraft 26.4 passes one more thing along with a subtitle; it is handed back unchanged. */
+        boolean flag;
         /** True for an echo of a sound: its line reads "... (echo)" and takes no other word. */
         boolean echo;
         boolean shown;
@@ -122,6 +124,11 @@ public final class Subtitles {
      * over: to show it later, to show it changed, or not to show it at all.
      */
     public static boolean intercept(SoundEventListener to, SoundInstance sound, WeighedSoundEvents set, float range) {
+        return intercept(to, sound, set, range, false);
+    }
+
+    /** As above, with the extra flag Minecraft 26.4 sends along. */
+    public static boolean intercept(SoundEventListener to, SoundInstance sound, WeighedSoundEvents set, float range, boolean flag) {
         if (passing) return false;
         overlay = to;
         if (!on() || !(sound instanceof RedPermeatedSoundInstance s) || set == null || set.getSubtitle() == null) return false;
@@ -132,6 +139,7 @@ public final class Subtitles {
         if (echo && (s.getFollowSource() > 0 || s.getSubtitleHeard() < ECHO_HEARD)) return true;
         if (s.getSubtitleHeard() <= 0f) return true; // nothing of it reaches the listener
         Known known = new Known(set, range);
+        known.flag = flag;
         known.echo = echo;
         KNOWN.put(s, known);
         float delay = Config.getInstance().soundDelay ? s.getDelaySeconds() : 0f;
@@ -296,7 +304,9 @@ public final class Subtitles {
             known.lastSaid = now;
             passing = true;
             try {
-                //? if >=1.20.3 {
+                //? if >=26.4 {
+                /*overlay.onPlaySound(s, set, known.range, known.flag);
+                *///?} else if >=1.20.3 {
                 overlay.onPlaySound(s, set, known.range);
                 //?} else {
                 /*overlay.onPlaySound(s, set);

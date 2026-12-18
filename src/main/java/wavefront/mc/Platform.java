@@ -43,18 +43,27 @@ public final class Platform {
 
     /** A stand-in "which sound is this" entry whose only job is to carry a subtitle's words to the game's subtitle box. */
     public static net.minecraft.client.sounds.WeighedSoundEvents subtitled(Component text) {
-        //? if >=1.21.11 {
-        net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.tryParse("wavefront:subtitle");
-        //?} else {
-        /*net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse("wavefront:subtitle");
-        *///?}
-        return new net.minecraft.client.sounds.WeighedSoundEvents(id, null) {
+        //? if >=26.4 {
+        /*return new net.minecraft.client.sounds.WeighedSoundEvents(text);
+        *///?} else {
+        return new net.minecraft.client.sounds.WeighedSoundEvents(subtitleId(), null) {
             @Override
             public Component getSubtitle() {
                 return text;
             }
         };
+        //?}
     }
+
+    //? if >=1.21.11 {
+    private static net.minecraft.resources.Identifier subtitleId() {
+        return net.minecraft.resources.Identifier.tryParse("wavefront:subtitle");
+    }
+    //?} else {
+    /*private static net.minecraft.resources.ResourceLocation subtitleId() {
+        return net.minecraft.resources.ResourceLocation.tryParse("wavefront:subtitle");
+    }
+    *///?}
 
     /**
      * Opens one of the game's files, such as "minecraft:sounds/random/explode1.ogg", from
