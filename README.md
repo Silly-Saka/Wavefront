@@ -26,7 +26,7 @@ The goal is to make Minecraft's audio behave a bit more like real sound.
 | 1.20.2 | `1.20.2` | Yes | Yes | Yes |
 | 1.20, 1.20.1 | `1.20.1` | Yes | Use the Forge JAR | Yes |
 
-The JAR's file name ends with the version and the mod loader, for example `wavefront-0.1.2+1.21.1-fabric.jar`. Pick the one that matches your game.
+The JAR's file name ends with the version and the mod loader, for example `wavefront-0.1.1+1.21.1-fabric.jar`. Pick the one that matches your game.
 
 Forge never made a version for Minecraft 1.20.5. NeoForge only became its own mod loader after 1.20.1, so on 1.20.1 it runs Forge mods: use the `1.20.1` Forge JAR there.
 
