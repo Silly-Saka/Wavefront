@@ -3,7 +3,18 @@
 Each released version has its own heading. Once a version has been uploaded, its number is never
 used again: the next update, however small, goes under the next number (0.1.1, 0.1.2, 0.1.3).
 
-## 0.1.1 (not released yet)
+## 0.1.2 (not released yet)
+
+- Now also for Minecraft 26.4 and 26.4.1 (Deep Freeze), on Fabric, NeoForge and Forge: three more JARs, forty-four in all. One JAR, named `26.4`, covers both. Built against 26.4 with Fabric API 0.169.4, NeoForge 26.4.0.34-beta and Forge 67.0.7.
+- The 26.3 JARs no longer claim to work on anything newer. 26.4 changed how commands, screens, sounds and block sounds are written, and a 26.3 JAR does not work there.
+- The material database knows the 25 blocks new in 26.4. Packed ice bricks (with their slab, stairs and wall), chiseled packed ice and brittle ice are ice. Snow bricks are packed snow, as the snow block is. Calcite's new slab, stairs, wall and pillar and the polished calcite set are polished stone, as calcite is; polished calcite bricks are stone bricks. Chiseled soulshale is counted as sandstone (a soft layered rock; nothing is known of the real thing yet). Icicles and ice crystals are ice that does not block sound, like pointed dripstone and amethyst clusters. No new material was needed: every one of these is a new shape of something already measured.
+- The database also names 116 blocks it had missed, found by a new check that compares it against the game's own list of blocks: wall-mounted signs, hanging signs, banners, heads, torches and coral fans, candle cakes, potted plants and the moving piston, each given what its standing form has. The waxed lightning rod was under a name the game does not use. Fire, portals and the other two kinds of air are listed as things sound passes straight through. The sulfur spike is ignored for blocking sound, as pointed dripstone is. Before, all of these were guessed in game from their tags and sounds.
+- `/wavefront` settings that are on or off now take the two fixed words `on` and `off`, which the game offers as you type. `true` and `false` are no longer taken. (Minecraft 26.4 does not accept suggestions written by a mod on the server; fixed words need none, on every version.)
+- On 26.4 an unknown block's material is guessed from its sound set (the game replaced the old sound types with these), and subtitles, the settings screen and the server commands use 26.4's new forms.
+- Building: Gradle 9.8.0 and Fabric Loom 1.19.7, which 26.4 needs. Two new hand-started tools on GitHub: "Find versions" asks the mod loaders which of their versions exist for a Minecraft version, and "Look inside Minecraft" now also lists the game's blocks the database does not name.
+
+## 0.1.1
+
 
 - Now also for Minecraft 1.20 to 1.20.6, on Fabric, NeoForge and Forge: eleven more JARs, forty-one in all. On 1.20 and 1.20.1 the Forge JAR is the one for NeoForge too, because NeoForge only split off from Forge after that. Forge never made a version for 1.20.5.
 - On Minecraft 1.20 to 1.20.4 the game's audio library cannot start a sound at an exact moment, so the mod waits and starts it itself. The speed-of-sound delay, echoes and the blast wave work there, accurate to a few hundredths of a second. Interference between two identical sounds needs exact timing, so it is not accurate on those versions.

@@ -6,10 +6,11 @@ Wavefront expands on Sound Physics Perfected's ray-traced audio system with more
 
 The goal is to make Minecraft's audio behave a bit more like real sound.
 
-**Available for Minecraft 1.20 through 26.3, on Fabric, NeoForge, and Forge.**
+**Available for Minecraft 1.20 through 26.4.1, on Fabric, NeoForge, and Forge.**
 
 | Your Minecraft version | JAR to use | Fabric | NeoForge | Forge |
 | --- | --- | --- | --- | --- |
+| 26.4, 26.4.1 | `26.4` | Yes | Yes | Yes |
 | 26.3 | `26.3` | Yes | Yes | Yes |
 | 26.2 | `26.2` | Yes | Yes | Yes |
 | 26.1, 26.1.1, 26.1.2 | `26.1` | Yes | Yes | Yes |
@@ -25,7 +26,7 @@ The goal is to make Minecraft's audio behave a bit more like real sound.
 | 1.20.2 | `1.20.2` | Yes | Yes | Yes |
 | 1.20, 1.20.1 | `1.20.1` | Yes | Use the Forge JAR | Yes |
 
-The JAR's file name ends with the version and the mod loader, for example `wavefront-0.1.0+1.21.1-fabric.jar`. Pick the one that matches your game.
+The JAR's file name ends with the version and the mod loader, for example `wavefront-0.1.2+1.21.1-fabric.jar`. Pick the one that matches your game.
 
 Forge never made a version for Minecraft 1.20.5. NeoForge only became its own mod loader after 1.20.1, so on 1.20.1 it runs Forge mods: use the `1.20.1` Forge JAR there.
 
@@ -35,7 +36,7 @@ On Minecraft 1.20 to 1.20.4 the game's audio library is too old to start a sound
 
 Everything else is the same on every version.
 
-Wavefront is client-side only and doesn't need to be installed on a server.
+Wavefront is a client mod: it doesn't need to be installed on a server, and it works on servers that don't have it. It can be put on a server too, for a few extras (see "On a server" below).
 
 - **Fabric:** requires [Fabric API](https://modrinth.com/mod/fabric-api). [Mod Menu](https://modrinth.com/mod/modmenu) is needed to open the settings screen.
 - **NeoForge:** no other mods required. The settings open from the Config button in NeoForge's mod list.
@@ -94,7 +95,7 @@ Wavefront is still experimental. Version 0.1.0 was the first release. It contain
 
 Some calculations are approximations, and performance hasn't been thoroughly tested yet. The Realism and Overkill presets may be expensive depending on the situation.
 
-Only the 26.3 Fabric version has actually been played. The other forty JARs have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and finds its settings text. That test can't tell whether anything sounds right, and it never opens the settings screen.
+Only the 26.3 Fabric version has actually been played. The other forty-three JARs have only been checked by an automated test that launches the game and confirms the mod loads, hooks into the sound engine, and finds its settings text. That test can't tell whether anything sounds right, and it never opens the settings screen.
 
 Where one JAR covers several Minecraft versions, the test runs on the newest of them. So the `1.21.8` JAR is tested on 1.21.8, not on 1.21.6 or 1.21.7.
 

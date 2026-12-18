@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "generated": "2026-11-14",
-  "notes": "Per-band provenance codes: m = measured (source in sources), x = extrapolated from the nearest measured band, d = derived (formula in provenance), e = estimated. transmission_loss_db_thin is for a 5 cm panel. Real TL above ~80-90 dB is theoretical: real walls are limited by flanking paths and measurement floors. block_mapping lists every block-form ID from the supplied 26.3 item list plus liquid/crop/wall variants; entries starting with # are fallbacks for modded blocks (resolve exact IDs first, then tags). Verify tag names against 26.3 data.",
+  "notes": "Per-band provenance codes: m = measured (source in sources), x = extrapolated from the nearest measured band, d = derived (formula in provenance), e = estimated. transmission_loss_db_thin is for a 5 cm panel. Real TL above ~80-90 dB is theoretical: real walls are limited by flanking paths and measurement floors. block_mapping lists every block-form ID from the supplied 26.3 item list plus liquid/crop/wall variants; entries starting with # are fallbacks for modded blocks (resolve exact IDs first, then tags). Verify tag names against 26.3 data. Updated for 26.4: the 25 blocks new in that version and 116 wall-mounted, potted and similar forms were added to block_mapping after checking against the game's own block list (see ACOUSTIC_MATERIALS.md); no material values changed.",
   "bands_hz": [63, 125, 250, 500, 1000, 2000, 4000, 8000],
   "gameplay_curve": {
     "formula": "G = wall_strength * cap_db * (1 - exp(-TL_real / cap_db))",

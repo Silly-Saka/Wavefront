@@ -1,6 +1,27 @@
-# Acoustic material database for a Minecraft sound-physics mod (Java 26.3)
+# Acoustic material database for a Minecraft sound-physics mod (Java 26.3, block list updated for 26.4)
 
 Eight octave bands: 63, 125, 250, 500, 1000, 2000, 4000 and 8000 Hz. There are 41 materials, one over the 30–40 target, because wax and resin got their own entry. Every block-form ID in the supplied 26.3 item list (1,129 IDs) maps to a material, as do 35 liquid, crop and wall-variant blocks that have no item of their own.
+
+## Update for Minecraft 26.4
+
+The block list is now checked against the game itself: `dev/blocks/unknown_blocks.py` (run by the "Look inside Minecraft" workflow) reads every block from the game's jar and lists the ones `block_mapping` does not name. For 26.4 that gave 150 blocks, now all named (1,298 block IDs in all, plus the tag fallbacks). No material was added or changed.
+
+**New in 26.4 (25 blocks).**
+
+| Blocks | Material | Why |
+|---|---|---|
+| packed_ice_bricks and its slab, stairs and wall; chiseled_packed_ice; brittle_ice | ice | The same solid ice. Brick joints and the chiselled face are too shallow to change the surface values. Brittle ice is thinner in the game's story but fills its block. |
+| icicle, ice_crystal | ice, `acoustic_fill` 0 | A spike and a small cluster: ignored for blocking sound, as pointed_dripstone and the amethyst buds are. |
+| snow_bricks and its slab, stairs and wall | snow | The `snow` material is already settled/packed snow at 300 kg/m³ (see `materials_input.json`), which is what cut snow blocks are. |
+| calcite_slab, calcite_stairs, calcite_wall, calcite_pillar; polished_calcite and its slab, stairs and wall | polished_stone | As calcite. |
+| polished_calcite_bricks and its slab, stairs and wall | stone_bricks | As the other stone brick sets (jointed surface, more scattering). |
+| chiseled_soulshale | sandstone | A stand-in. Shale is a soft, layered sedimentary rock (about 2,400–2,700 kg/m³), nearest to `sandstone` here. The block is a teaser with no plain form yet, so revisit when soulshale itself is added. Confidence: low. |
+
+**Older gaps the check found (116 blocks).** Wall-mounted forms (`*_wall_sign`, `*_wall_hanging_sign`, `*_wall_banner`, `*_wall_head`, `*_wall_skull`, `*_wall_torch`, `*_wall_fan`), `*_candle_cake`, `potted_*` and `moving_piston` take the material and fill of their standing form (sign, banner, head, torch, fan, candle_cake, flower_pot, piston). `waxed_lightning_rod` replaces `waxed_copper_lightning_rod`, which is not a block. `sulfur_spike` gets `acoustic_fill` 0, like pointed_dripstone. `mangrove_roots` (fill 0.4) was in the runtime file only and is now in both.
+
+**Not physical.** `cave_air`, `void_air`, `fire`, `soul_fire`, `nether_portal`, `end_portal` and `end_gateway` joined `unmapped_non_physical`. `item_frame` and `glow_item_frame` have block-state files but are entities, so the check skips them.
+
+The original PowerShell build scripts are not in this repository, so these entries were added to both JSON files directly; they only add mappings, and every number in the material tables is untouched.
 
 ## Changes in version 2 (after review)
 
