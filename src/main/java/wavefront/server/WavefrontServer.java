@@ -1,9 +1,6 @@
 package wavefront.server;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
@@ -189,11 +186,14 @@ public final class WavefrontServer {
 
     // ------------------------------------------------------------------ the command
 
-    private static boolean isAdmin(CommandSourceStack source) {
-        //? if >=1.21.11 {
-        return source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+    /** Who may use /wavefront: operators (the level that may use /gamemode) and the server console. */
+    private static java.util.function.Predicate<CommandSourceStack> admin() {
+        //? if >=26.4 {
+        /*return Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER));
+        *///?} else if >=1.21.11 {
+        return source -> source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
         //?} else {
-        /*return source.hasPermission(2);
+        /*return source -> source.hasPermission(2);
         *///?}
     }
 
@@ -216,7 +216,7 @@ public final class WavefrontServer {
     };
 
     public static void commands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("wavefront").requires(WavefrontServer::isAdmin);
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("wavefront").requires(admin());
         root.executes(WavefrontServer::help);
         root.then(Commands.literal("help").executes(WavefrontServer::help));
         root.then(Commands.literal("show").executes(WavefrontServer::show));
@@ -227,49 +227,49 @@ public final class WavefrontServer {
             sendLimitsToAll();
             return reply(c, "Read wavefront-server.json again.");
         }));
-        root.then(Commands.literal("modMessage").then(onOff(c -> {
-            settings().modMessage = bool(c);
+        root.then(onOff("modMessage", (c, on) -> {
+            settings().modMessage = on;
             return saved(c, "modMessage", settings().modMessage ? "on" : "off");
-        })));
-        root.then(Commands.literal("requireMod").then(onOff(c -> {
-            settings().requireMod = bool(c);
+        }));
+        root.then(onOff("requireMod", (c, on) -> {
+            settings().requireMod = on;
             return saved(c, "requireMod", settings().requireMod ? "on" : "off");
-        })));
-        root.then(Commands.literal("modLink").then(Commands.argument("link", StringArgumentType.greedyString()).executes(c -> {
-            settings().modLink = StringArgumentType.getString(c, "link");
+        }));
+        root.then(Commands.literal("modLink").then(Commands.argument("link", Args.restOfLine()).executes(c -> {
+            settings().modLink = Args.text(c, "link");
             return saved(c, "modLink", settings().modLink);
         })));
-        root.then(Commands.literal("soundDots").then(Commands.argument("most", FloatArgumentType.floatArg(0f, ServerSettings.MOST_DOTS)).executes(c -> {
-            settings().soundDots = ServerSettings.clampDots(FloatArgumentType.getFloat(c, "most"));
+        root.then(Commands.literal("soundDots").then(Commands.argument("most", Args.number(0f, ServerSettings.MOST_DOTS)).executes(c -> {
+            settings().soundDots = ServerSettings.clampDots(Args.number(c, "most"));
             sendLimitsToAll();
             return saved(c, "soundDots", String.valueOf(settings().soundDots));
         })));
-        root.then(Commands.literal("soundPaths").then(onOff(c -> {
-            settings().soundPaths = bool(c);
+        root.then(onOff("soundPaths", (c, on) -> {
+            settings().soundPaths = on;
             sendLimitsToAll();
             return saved(c, "soundPaths", settings().soundPaths ? "on" : "off");
-        })));
-        root.then(Commands.literal("farTerrain").then(onOff(c -> {
-            settings().farTerrain = bool(c);
+        }));
+        root.then(onOff("farTerrain", (c, on) -> {
+            settings().farTerrain = on;
             return saved(c, "farTerrain", settings().farTerrain ? "on" : "off");
-        })));
-        root.then(Commands.literal("farTerrainRange").then(Commands.argument("chunks", IntegerArgumentType.integer(0, ServerSettings.MOST_TERRAIN_RANGE)).executes(c -> {
-            settings().farTerrainRange = ServerSettings.clampRange(IntegerArgumentType.getInteger(c, "chunks"));
+        }));
+        root.then(Commands.literal("farTerrainRange").then(Commands.argument("chunks", Args.whole(0, ServerSettings.MOST_TERRAIN_RANGE)).executes(c -> {
+            settings().farTerrainRange = ServerSettings.clampRange(Args.whole(c, "chunks"));
             return saved(c, "farTerrainRange", String.valueOf(settings().farTerrainRange));
         })));
-        root.then(Commands.literal("serverCalculations").then(onOff(c -> {
-            settings().serverCalculations = bool(c);
+        root.then(onOff("serverCalculations", (c, on) -> {
+            settings().serverCalculations = on;
             sendLimitsToAll();
             return saved(c, "serverCalculations", settings().serverCalculations ? "on" : "off");
-        })));
-        root.then(Commands.literal("serverCalculationsBudget").then(Commands.argument("ms", FloatArgumentType.floatArg(ServerSettings.LEAST_BUDGET, ServerSettings.MOST_BUDGET)).executes(c -> {
-            settings().serverCalculationsBudget = ServerSettings.clampBudget(FloatArgumentType.getFloat(c, "ms"));
+        }));
+        root.then(Commands.literal("serverCalculationsBudget").then(Commands.argument("ms", Args.number(ServerSettings.LEAST_BUDGET, ServerSettings.MOST_BUDGET)).executes(c -> {
+            settings().serverCalculationsBudget = ServerSettings.clampBudget(Args.number(c, "ms"));
             return saved(c, "serverCalculationsBudget", String.valueOf(settings().serverCalculationsBudget));
         })));
-        root.then(Commands.literal("vanillaPlayers").then(onOff(c -> {
-            settings().vanillaPlayers = bool(c);
+        root.then(onOff("vanillaPlayers", (c, on) -> {
+            settings().vanillaPlayers = on;
             return saved(c, "vanillaPlayers", settings().vanillaPlayers ? "on" : "off");
-        })));
+        }));
         root.then(Commands.literal("testSound").executes(c -> {
             net.minecraft.server.level.ServerLevel level = c.getSource().getLevel();
             net.minecraft.world.phys.Vec3 at = c.getSource().getPosition();
@@ -282,31 +282,71 @@ public final class WavefrontServer {
             ServerPlayer player = c.getSource().getPlayer();
             if (player != null) HAVE_IT.add(player.getUUID());
             return 1;
-        })).then(Commands.literal("calculations").then(Commands.argument("value", StringArgumentType.word()).executes(c -> {
+        })).then(onOff("calculations", (c, on) -> {
             // Their Wavefront asks for (or stops asking for) the server's answers.
             ServerPlayer player = c.getSource().getPlayer();
-            if (player != null) ServerCalculations.want(player.getUUID(), bool(c));
+            if (player != null) ServerCalculations.want(player.getUUID(), on);
             return 1;
-        }))));
+        })));
     }
 
-    /** An "on" or "off" argument. */
-    private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> onOff(com.mojang.brigadier.Command<CommandSourceStack> then) {
-        return Commands.argument("value", StringArgumentType.word())
-                .suggests((c, b) -> b.suggest("on").suggest("off").buildFuture())
-                .executes(c -> {
-                    String v = StringArgumentType.getString(c, "value");
-                    if (!v.equalsIgnoreCase("on") && !v.equalsIgnoreCase("off") && !v.equalsIgnoreCase("true") && !v.equalsIgnoreCase("false")) {
-                        c.getSource().sendFailure(Component.literal("Use on or off."));
-                        return 0;
-                    }
-                    return then.run(c);
-                });
+    /** What an on/off setting does once it is known which was typed. */
+    private interface OnOff {
+        int run(CommandContext<CommandSourceStack> c, boolean on) throws com.mojang.brigadier.exceptions.CommandSyntaxException;
     }
 
-    private static boolean bool(CommandContext<CommandSourceStack> c) {
-        String v = StringArgumentType.getString(c, "value");
-        return v.equalsIgnoreCase("on") || v.equalsIgnoreCase("true");
+    /**
+     * A setting that is on or off: {@code name on} and {@code name off}, as two fixed words. The
+     * game offers fixed words when typing a command without the mod having to suggest them
+     * (Minecraft 26.4 no longer takes suggestions written by a mod on the server).
+     */
+    private static LiteralArgumentBuilder<CommandSourceStack> onOff(String name, OnOff then) {
+        return Commands.literal(name)
+                .then(Commands.literal("on").executes(c -> then.run(c, true)))
+                .then(Commands.literal("off").executes(c -> then.run(c, false)));
+    }
+
+    /**
+     * The typed parts of the commands: text, a number, a whole number. Minecraft 26.4 has its own
+     * kinds for these, which it can send to the players' games; before that the command library's
+     * kinds were used directly.
+     */
+    private static final class Args {
+        static com.mojang.brigadier.arguments.ArgumentType<String> restOfLine() {
+            //? if >=26.4 {
+            /*return net.minecraft.commands.arguments.StringArgument.greedyString();
+            *///?} else {
+            return com.mojang.brigadier.arguments.StringArgumentType.greedyString();
+            //?}
+        }
+
+        static String text(CommandContext<CommandSourceStack> c, String name) {
+            return c.getArgument(name, String.class);
+        }
+
+        static com.mojang.brigadier.arguments.ArgumentType<Float> number(float least, float most) {
+            //? if >=26.4 {
+            /*return net.minecraft.commands.arguments.FloatArgument.floatArg(least, most);
+            *///?} else {
+            return com.mojang.brigadier.arguments.FloatArgumentType.floatArg(least, most);
+            //?}
+        }
+
+        static float number(CommandContext<CommandSourceStack> c, String name) {
+            return c.getArgument(name, Float.class);
+        }
+
+        static com.mojang.brigadier.arguments.ArgumentType<Integer> whole(int least, int most) {
+            //? if >=26.4 {
+            /*return net.minecraft.commands.arguments.IntegerArgument.integer(least, most);
+            *///?} else {
+            return com.mojang.brigadier.arguments.IntegerArgumentType.integer(least, most);
+            //?}
+        }
+
+        static int whole(CommandContext<CommandSourceStack> c, String name) {
+            return c.getArgument(name, Integer.class);
+        }
     }
 
     private static int help(CommandContext<CommandSourceStack> c) {

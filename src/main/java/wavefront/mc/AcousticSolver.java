@@ -10,7 +10,6 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.tags.FluidTags;
@@ -186,7 +185,7 @@ public final class AcousticSolver {
                     break;
                 }
             }
-            if (material == null) material = db.material(materialFromSoundType(state.getSoundType()));
+            if (material == null) material = db.material(materialFromSounds(state));
             if (material == null) material = db.fallbackMaterial();
         }
         if (unknown && guess && fill < 0 && !material.name.equals("glass") && WavefrontMod.CLIENT) { // (a server has no textures)
@@ -200,17 +199,35 @@ public final class AcousticSolver {
         return result;
     }
 
-    private static String materialFromSoundType(SoundType type) {
-        if (type == SoundType.WOOD) return "wood_planks";
-        if (type == SoundType.WOOL) return "wool";
-        if (type == SoundType.GLASS) return "glass";
-        if (type == SoundType.METAL) return "iron";
-        if (type == SoundType.SAND) return "sand";
-        if (type == SoundType.GRAVEL) return "gravel";
-        if (type == SoundType.SNOW) return "snow";
-        if (type == SoundType.GRASS) return "packed_earth";
+    /** A guess at what an unknown block is made of, from the sounds it makes when walked on and broken. */
+    //? if >=26.4 {
+    /*private static String materialFromSounds(BlockState state) {
+        var sounds = state.getSounds().orElse(null);
+        if (sounds == null) return AcousticDatabase.FALLBACK_MATERIAL;
+        if (sounds == net.minecraft.world.level.block.sounds.BlockSoundSets.WOOD) return "wood_planks";
+        if (sounds == net.minecraft.world.level.block.sounds.BlockSoundSets.WOOL) return "wool";
+        if (sounds == net.minecraft.world.level.block.sounds.BlockSoundSets.GLASS) return "glass";
+        if (sounds == net.minecraft.world.level.block.sounds.BlockSoundSets.METAL) return "iron";
+        if (sounds == net.minecraft.world.level.block.sounds.BlockSoundSets.SAND) return "sand";
+        if (sounds == net.minecraft.world.level.block.sounds.BlockSoundSets.GRAVEL) return "gravel";
+        if (sounds == net.minecraft.world.level.block.sounds.BlockSoundSets.SNOW) return "snow";
+        if (sounds == net.minecraft.world.level.block.sounds.BlockSoundSets.GRASS) return "packed_earth";
         return AcousticDatabase.FALLBACK_MATERIAL;
     }
+    *///?} else {
+    private static String materialFromSounds(BlockState state) {
+        net.minecraft.world.level.block.SoundType type = state.getSoundType();
+        if (type == net.minecraft.world.level.block.SoundType.WOOD) return "wood_planks";
+        if (type == net.minecraft.world.level.block.SoundType.WOOL) return "wool";
+        if (type == net.minecraft.world.level.block.SoundType.GLASS) return "glass";
+        if (type == net.minecraft.world.level.block.SoundType.METAL) return "iron";
+        if (type == net.minecraft.world.level.block.SoundType.SAND) return "sand";
+        if (type == net.minecraft.world.level.block.SoundType.GRAVEL) return "gravel";
+        if (type == net.minecraft.world.level.block.SoundType.SNOW) return "snow";
+        if (type == net.minecraft.world.level.block.SoundType.GRASS) return "packed_earth";
+        return AcousticDatabase.FALLBACK_MATERIAL;
+    }
+    //?}
 
     // ------------------------------------------------------------------ solving
 
