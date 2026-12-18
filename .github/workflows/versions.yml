@@ -1,0 +1,42 @@
+name: Find versions
+
+# A tool for porting to a new Minecraft version, started by hand. Asks the mod loaders' own
+# download sites which of their versions exist for a Minecraft version, and prints the newest:
+# Fabric Loader and Fabric API, Mod Menu, NeoForge, Forge, and the build tools.
+on:
+  workflow_dispatch:
+    inputs:
+      minecraft:
+        description: 'Minecraft version, or the start of one, for example 26.4'
+        required: true
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask each site
+        env:
+          MC: ${{ inputs.minecraft }}
+        run: |
+          list() { curl -fsSL -m 30 "$1" | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g'; }
+          echo "======== Minecraft versions Fabric knows, starting with $MC"
+          curl -fsSL -m 30 https://meta.fabricmc.net/v2/versions/game | python3 -c "import json,sys,os; [print(v['version'], 'stable' if v['stable'] else '') for v in json.load(sys.stdin) if v['version'].startswith(os.environ['MC'])]" || true
+          echo "======== Fabric Loader (newest five)"
+          curl -fsSL -m 30 https://meta.fabricmc.net/v2/versions/loader | python3 -c "import json,sys; [print(v['version'], 'stable' if v['stable'] else '') for v in json.load(sys.stdin)[:5]]" || true
+          echo "======== Fabric API for $MC (newest eight)"
+          list https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -F "+$MC" | tail -n 8 || true
+          echo "======== Fabric Loom (newest eight)"
+          list https://maven.fabricmc.net/net/fabricmc/fabric-loom/maven-metadata.xml | tail -n 8 || true
+          echo "======== Mod Menu (newest eight)"
+          list https://maven.terraformersmc.com/releases/com/terraformersmc/modmenu/maven-metadata.xml | tail -n 8 || true
+          echo "======== NeoForge for $MC (newest eight)"
+          list https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml | grep -E "^${MC//./\\.}" | tail -n 8 || true
+          echo "======== NeoForge's build tool, ModDevGradle (newest four)"
+          list https://maven.neoforged.net/releases/net/neoforged/moddev/net.neoforged.moddev.gradle.plugin/maven-metadata.xml | tail -n 4 || true
+          echo "======== Forge for $MC (newest eight)"
+          list https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml | grep -E "^${MC//./\\.}" | tail -n 8 || true
+          echo "======== Forge's build tool, ForgeGradle (newest four)"
+          list https://maven.minecraftforge.net/net/minecraftforge/gradle/net.minecraftforge.gradle.gradle.plugin/maven-metadata.xml | tail -n 4 || true
+          echo "======== Simple Voice Chat API (newest four)"
+          list https://maven.maxhenkel.de/repository/public/de/maxhenkel/voicechat/voicechat-api/maven-metadata.xml | tail -n 4 || true
