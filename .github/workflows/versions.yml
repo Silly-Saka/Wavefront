@@ -26,8 +26,8 @@ jobs:
           curl -fsSL -m 30 https://meta.fabricmc.net/v2/versions/loader | python3 -c "import json,sys; [print(v['version'], 'stable' if v['stable'] else '') for v in json.load(sys.stdin)[:5]]" || true
           echo "======== Fabric API for $MC (newest eight)"
           list https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -F "+$MC" | tail -n 8 || true
-          echo "======== Fabric Loom (newest eight)"
-          list https://maven.fabricmc.net/net/fabricmc/fabric-loom/maven-metadata.xml | tail -n 8 || true
+          echo "======== Fabric Loom (releases, newest twenty)"
+          list https://maven.fabricmc.net/net/fabricmc/fabric-loom/maven-metadata.xml | grep -v -- '-alpha\|SNAPSHOT' | sort -V | tail -n 20 || true
           echo "======== Mod Menu (newest eight)"
           list https://maven.terraformersmc.com/releases/com/terraformersmc/modmenu/maven-metadata.xml | tail -n 8 || true
           echo "======== NeoForge for $MC (newest eight)"
